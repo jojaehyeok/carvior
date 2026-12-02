@@ -6,7 +6,7 @@
  * 고객은 보냈다고 생각하고 우리는 못 받는다.
  */
 export const BANK_INFO = {
-  bank: '농협',
+  bank: '농축협',
   number: '351-1415-1061-83',
   holder: '카비어 주식회사',
 } as const;
