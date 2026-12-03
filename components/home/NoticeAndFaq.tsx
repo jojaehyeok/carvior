@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 const NOTICES = [
+  { title: '홈페이지 주소가 carvior.kr 로 바뀝니다', date: '2026.12.04', href: '/notice' },
   { title: '카비어 법인전환 안내', date: '2026.10.28', href: '/notice' },
 ];
 
