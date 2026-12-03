@@ -28,24 +28,36 @@ const CLASS_LABELS: { key: string; label: string }[] = [
   { key: 'super',     label: '슈퍼카' },
 ];
 
+// ⚠ 전기차는 별도 차급으로 빼지 않는다. 전기/내연은 "크기" 축과 직교해서
+// 한 칸으로 묶으면 모델 3(준·중형)와 모델 S(대형)가 같은 금액이 되어 버린다.
+// 앞으로 전기차 비중이 커질수록 그 한 칸이 표 전체를 망가뜨린다.
+// 그래서 크기 차급은 그대로 두고, 각 차급의 예시에 전기차를 같이 적는다.
 const HINTS: Record<CarOrigin, Record<string, string>> = {
   DOMESTIC: {
-    light: '모닝 · 레이 · 캐스퍼',
-    small: '아반떼 · 베뉴 · 셀토스',
-    mid: '쏘나타 · K5 · 투싼',
-    semilarge: '그랜저 · K8 · 쏘렌토',
-    large: 'G80 · 카니발 · 팰리세이드',
+    light: '모닝 · 레이 · 캐스퍼 · 캐스퍼 일렉트릭',
+    small: '아반떼 · 베뉴 · 셀토스 · 코나 일렉트릭',
+    mid: '쏘나타 · K5 · 투싼 · 아이오닉 5 · EV6',
+    semilarge: '그랜저 · K8 · 쏘렌토 · 아이오닉 6',
+    large: 'G80 · 카니발 · 팰리세이드 · EV9',
   },
   IMPORTED: {
     light: '미니 쿠퍼 · 피아트 500',
     small: 'BMW 1·2시리즈 · 벤츠 A클래스 · 아우디 A3',
-    mid: 'BMW 3·4시리즈 · 벤츠 C클래스 · 아우디 A4',
-    semilarge: 'BMW 5·6시리즈 · 벤츠 E클래스 · 아우디 A6',
-    large: 'BMW 7시리즈 · 벤츠 S클래스 · 아우디 A8',
-    sports: '포르쉐 911 · BMW Z4 · AMG GT',
+    mid: 'BMW 3·4시리즈 · 벤츠 C클래스 · 테슬라 모델 3·Y · 폴스타 2',
+    semilarge: 'BMW 5·6시리즈 · 벤츠 E클래스 · EQE',
+    large: 'BMW 7시리즈 · 벤츠 S클래스 · EQS · 테슬라 모델 S·X',
+    sports: '포르쉐 911 · 타이칸 · BMW Z4 · AMG GT',
     super: '페라리 · 람보르기니 · 맥라렌',
   },
 };
+
+// 전기차 추가금 — 지금은 0원이다.
+// 배터리 수명(SOH) 수치 진단을 아직 제공하지 않아서 전기차라고 더 받을 근거가 없다.
+// "그럼 뭐가 더 되는데요?"에 답이 없는 추가금은 그 자리에서 신뢰를 깎는다.
+// SOH 진단이 가능해지면 이 숫자만 올리면 된다 — 신청 화면의 금액·입금 안내가
+// 전부 여기서 계산되므로 다른 곳은 손댈 필요가 없다.
+// (올릴 때 /inspection의 전기차 체크박스 설명 문구도 같이 고쳐야 한다.)
+export const EV_SURCHARGE = 0;
 
 export const CAR_CLASSES: CarClass[] = CLASS_LABELS;
 

@@ -24,7 +24,7 @@ import { getCurrentAddress } from '@/lib/currentLocation';
 import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
 import PrivacyModal from '@/components/PrivacyModal';
 import {
-  CarOrigin, INSPECTION_TYPES, InspectionType, classesFor, priceFor,
+  CarOrigin, EV_SURCHARGE, INSPECTION_TYPES, InspectionType, classesFor, priceFor,
 } from '@/lib/inspectionPricing';
 
 const API = 'https://carvior.store/api/v1';
@@ -46,6 +46,9 @@ function InspectionInner() {
   const [type, setType] = useState<InspectionType>(initialType);
   const [origin, setOrigin] = useState<CarOrigin>('DOMESTIC');
   const [carClass, setCarClass] = useState<string>('');
+  // 전기차 여부는 금액이 아니라 "평가사가 알고 가야 하는 정보"다.
+  // 차급(크기)과 따로 받는 이유는 inspectionPricing.ts의 HINTS 주석 참고.
+  const [isEv, setIsEv] = useState(false);
   const [form, setForm] = useState({
     name: '', contact: '', carNumber: '', carModel: '',
     address: '', addressDetail: '', listingUrl: '', memo: '',
@@ -136,7 +139,9 @@ function InspectionInner() {
     }).open();
   };
 
-  const amount = carClass ? priceFor(origin, carClass) : null;
+  const basePrice = carClass ? priceFor(origin, carClass) : null;
+  // EV_SURCHARGE가 0인 동안은 전기차를 골라도 금액이 그대로다(의도된 동작).
+  const amount = basePrice == null ? null : basePrice + (isEv ? EV_SURCHARGE : 0);
   const typeInfo = INSPECTION_TYPES.find(t => t.key === type)!;
 
   // 배정이 안 되는 지역/날짜라고 접수를 막아버리면 손님은 그 자리에서 나간다.
@@ -186,6 +191,8 @@ function InspectionInner() {
             unconfirmed ? `[일정 미확정] ${unconfirmedReason} — 담당자 일정 조율 필요` : null,
             `[검차 종류] ${typeInfo.label}`,
             `[차급] ${origin === 'DOMESTIC' ? '국산' : '수입'} · ${classesFor(origin).find(c => c.key === carClass)?.label}`,
+            // 평가사가 현장에 뭘 들고 갈지 달라진다 — 메모 맨 앞쪽에 보이게 둔다.
+            isEv ? '[전기차] 전기차 점검 준비 필요' : null,
             form.memo.trim(),
           ].filter(Boolean).join('\n'),
         }),
@@ -361,6 +368,29 @@ function InspectionInner() {
               국산 스포츠카·슈퍼카는 수입차 기준으로 안내드립니다. 문의 주세요.
             </p>
           )}
+
+          {/* 전기차 — 금액을 바꾸려고 받는 게 아니라 평가사가 준비하고 가게 하려고 받는다.
+              할 수 없는 것(SOH 수치)을 여기서 미리 못 박아야 현장에서 분쟁이 안 난다. */}
+          <label className="mt-3 flex items-start gap-3 px-4 py-3 rounded-xl border border-slate-200 cursor-pointer hover:border-slate-300">
+            <input
+              type="checkbox"
+              checked={isEv}
+              onChange={e => setIsEv(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-violet-600"
+            />
+            <span className="text-left">
+              <span className="block text-sm font-bold text-slate-800">
+                전기차입니다
+                <span className="ml-1.5 text-[11px] font-bold text-slate-400">
+                  {EV_SURCHARGE > 0 ? `+${won(EV_SURCHARGE)}` : '금액은 같습니다'}
+                </span>
+              </span>
+              <span className="block text-[11px] text-slate-400 mt-0.5">
+                평가사가 전기차 점검 준비를 하고 방문합니다.
+                {EV_SURCHARGE > 0 ? '' : ' 배터리 수명(SOH) 수치 진단은 포함되지 않습니다.'}
+              </span>
+            </span>
+          </label>
         </section>
 
         {/* 신청 정보 */}
@@ -535,6 +565,7 @@ function InspectionInner() {
             <span className="text-sm font-black text-slate-700">
               {typeInfo.label} · {origin === 'DOMESTIC' ? '국산' : '수입'}
               {carClass && ` ${classesFor(origin).find(c => c.key === carClass)?.label}`}
+              {isEv && ' · 전기차'}
             </span>
             <span className="text-xl font-black text-violet-600">
               {amount ? won(amount) : '차급 선택 필요'}
