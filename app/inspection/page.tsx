@@ -20,6 +20,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { BANK_INFO } from '@/lib/bank';
+import { getCurrentAddress } from '@/lib/currentLocation';
+import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
 import PrivacyModal from '@/components/PrivacyModal';
 import {
   CarOrigin, INSPECTION_TYPES, InspectionType, classesFor, priceFor,
@@ -61,46 +63,35 @@ function InspectionInner() {
   // 2026-07(27aab50)에 넣었던 기능인데 11/15 결제화면 교체(439f150) 때 같이 날아갔다 —
   // 백엔드(available-slots)는 그대로 살아 있어서 화면만 다시 붙인 것이다.
   // 판정 기준이 자동배정(tryAutoAssign)과 같아서, 여기서 "가능"이면 접수 후에도 실제로 붙는다.
-  const [slotMap, setSlotMap] = useState<Record<string, boolean> | null>(null);
-  const [regionCovered, setRegionCovered] = useState<boolean | null>(null);
-  const [areaDrivers, setAreaDrivers] = useState<{ name: string }[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
+  // 조회는 공용 훅으로 모았다 — /dealer-inspection과 같은 코드를 쓴다.
+  // 주소만 넣어도 평가사가 뜨고, 날짜를 고르면 그 날짜 기준으로 다시 조회된다.
+  const [locating, setLocating] = useState(false);
   // 배정이 안 되는 지역·날짜에서 그냥 막아버리면 손님이 그 자리에서 나간다 —
   // 입력해둔 내용을 상담(buyer_requests)으로 넘겨 대시보드에 남긴다.
   const [consultSent, setConsultSent] = useState(false);
   const [consultSending, setConsultSending] = useState(false);
 
+  const { coverage, loading: loadingSlots } = useCoverage(form.address, date || undefined);
+  const regionCovered = coverage?.regionCovered ?? null;
+  const areaDrivers = coverage?.activeDrivers ?? [];
+  const slotMap: Record<string, boolean> | null = coverage
+    ? Object.fromEntries(coverage.slots.map(x => [x.time, x.available]))
+    : null;
+
+  // 이미 골라둔 시간이 새 조회에서 불가로 바뀌면 선택을 풀어준다 —
+  // 안 풀면 화면엔 비활성인데 값은 남아 그대로 접수된다.
   useEffect(() => {
-    if (!form.address || !date) {
-      setSlotMap(null);
-      setRegionCovered(null);
-      setAreaDrivers([]);
-      return;
-    }
-    let cancelled = false;
-    setLoadingSlots(true);
-    fetch(`${API}/external/request/available-slots?address=${encodeURIComponent(form.address)}&date=${date}`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        if (cancelled || !data) return;
-        const map: Record<string, boolean> = {};
-        (Array.isArray(data.slots) ? data.slots : []).forEach((x: { time: string; available: boolean }) => {
-          map[x.time] = x.available;
-        });
-        setSlotMap(map);
-        setRegionCovered(data.regionCovered ?? true);
-        setAreaDrivers(Array.isArray(data.activeDrivers) ? data.activeDrivers : []);
-        // 이미 골라둔 시간이 이번 조회에서 불가로 바뀌면 선택을 풀어준다 —
-        // 안 풀면 화면엔 비활성인데 값은 남아 그대로 접수된다.
-        setTime(prev => (prev && map[prev] === false ? '' : prev));
-      })
-      .catch(() => {
-        // 조회 실패는 "가능/불가 모름"이지 "불가"가 아니다 — 폼을 막지 않고 원래대로 둔다.
-        if (!cancelled) { setSlotMap(null); setRegionCovered(null); setAreaDrivers([]); }
-      })
-      .finally(() => { if (!cancelled) setLoadingSlots(false); });
-    return () => { cancelled = true; };
-  }, [form.address, date]);
+    if (slotMap && time && slotMap[time] === false) setTime('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coverage]);
+
+  const useCurrentLocation = async () => {
+    setLocating(true);
+    const r = await getCurrentAddress();
+    setLocating(false);
+    if (r.ok) setForm(prev => ({ ...prev, address: r.address }));
+    else alert(r.reason);
+  };
 
   useEffect(() => {
     if (document.getElementById('daum-postcode')) return;
@@ -398,8 +389,23 @@ function InspectionInner() {
               <button type="button" onClick={openPostcode} className="shrink-0 bg-slate-900 hover:bg-slate-800 text-white text-xs font-black px-4 rounded-xl">
                 주소 검색
               </button>
+                <button
+                  type="button"
+                  onClick={useCurrentLocation}
+                  disabled={locating}
+                  className="shrink-0 border border-slate-300 text-slate-600 disabled:text-slate-300 text-xs font-black px-3 rounded-xl hover:bg-slate-50"
+                  title="차 옆에서 신청하시면 현위치가 거의 정확합니다"
+                >
+                  {locating ? '찾는 중…' : '📍 현위치'}
+                </button>
             </div>
             <input value={form.addressDetail} onChange={e => setForm({ ...form, addressDetail: e.target.value })} placeholder="상세 주소 (동/호, 주차 위치 등)" className={`${inputCls} mt-2`} />
+
+            {/* 주소만 넣어도 이 지역 평가사가 뜬다 — 날짜까지 고르게 한 뒤에 보여주면
+                "여기도 와주나?"를 확인하지 못한 채 폼을 떠난다. */}
+            <div className="mt-3">
+              <EvaluatorsNearby coverage={coverage} loading={loadingSlots} address={form.address} />
+            </div>
           </Field>
 
           <div>
@@ -486,12 +492,7 @@ function InspectionInner() {
               </div>
             )}
 
-            {/* ③ 가능할 때 — 빈 시간표만 보여주는 것보다 "몇 명이 뛰고 있다"가 훨씬 믿음이 간다 */}
-            {!loadingSlots && regionCovered && areaDrivers.length > 0 && (
-              <p className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-700">
-                이 지역에서 활동 중인 평가사 {areaDrivers.length}명 — 아래 선택 가능한 시간에 방문할 수 있습니다.
-              </p>
-            )}
+            {/* 평가사 소개는 위 주소칸 아래 카드로 옮겼다(EvaluatorsNearby). */}
 
             <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
               {TIME_SLOTS.map(t => {

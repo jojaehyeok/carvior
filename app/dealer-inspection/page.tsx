@@ -12,6 +12,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BANK_INFO } from '@/lib/bank';
+import { getCurrentAddress } from '@/lib/currentLocation';
+import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
 
 const API = 'https://carvior.store/api/v1';
 
@@ -78,6 +80,21 @@ export default function DealerInspectionPage() {
   const [estimating, setEstimating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<{ amount: number } | null>(null);
+
+  // 딜러도 "누가 오는지"를 보고 맡긴다 — 고객 폼(/inspection)과 같은 카드를 쓴다.
+  // 판정 기준이 자동배정과 같은 함수라, 여기 뜬 사람이 실제 배정 후보다.
+  const { coverage, loading: loadingCoverage } = useCoverage(form.address, date || undefined);
+  const [locating, setLocating] = useState(false);
+
+  // 상사 단지 안에서 신청하는 경우가 대부분이라 현위치가 거의 정답이다.
+  // GPS가 수십 m 틀릴 수 있어서 바로 확정하지 않고 칸에 채워만 둔다 — 맞는지는 사람이 본다.
+  const useCurrentLocation = async () => {
+    setLocating(true);
+    const r = await getCurrentAddress();
+    setLocating(false);
+    if (r.ok) setForm(prev => ({ ...prev, address: r.address }));
+    else alert(r.reason);
+  };
   const formRef = useRef<HTMLDivElement>(null);
 
   // 다음 우편번호 — 스크립트는 이 페이지에서만 쓰므로 여기서 한 번 심는다
@@ -441,6 +458,15 @@ export default function DealerInspectionPage() {
                 >
                   주소 검색
                 </button>
+                <button
+                  type="button"
+                  onClick={useCurrentLocation}
+                  disabled={locating}
+                  className="shrink-0 border border-slate-300 text-slate-600 disabled:text-slate-300 text-xs font-black px-3 rounded-xl hover:bg-slate-50"
+                  title="차 옆에서 신청하시면 현위치가 거의 정확합니다"
+                >
+                  {locating ? '찾는 중…' : '📍 현위치'}
+                </button>
               </div>
               <input
                 value={form.addressDetail}
@@ -448,6 +474,11 @@ export default function DealerInspectionPage() {
                 placeholder="상세 주소 (동/호, 주차 위치 등)"
                 className={`${inputCls} mt-2`}
               />
+
+              {/* 이 주소로 누가 오는지 — 출장비만 보여주고 사람을 안 보여주면 맡길 이유가 약하다 */}
+              <div className="mt-3">
+                <EvaluatorsNearby coverage={coverage} loading={loadingCoverage} address={form.address} />
+              </div>
             </Field>
 
             {/* 방문 일시 */}
