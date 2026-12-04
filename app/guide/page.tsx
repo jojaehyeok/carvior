@@ -1,20 +1,24 @@
 import Link from 'next/link';
 
 // 이용가이드 — "카비어는 뭘 해주는 곳인가"를 한 장으로 설명한다.
-// 개인 직거래(무료)와 딜러 경매(스마트옥션)가 뭐가 다른지, 검차는 어디에 끼는지를
-// 나눠서 보여주는 게 핵심이다. 처음 온 사람이 제일 많이 헷갈리는 지점이다.
+//
+// ⚠ 2026-12-04: 개인 직거래(개인↔개인 무료 중개) 설명을 전부 걷어냈다.
+//   PG 계약 심사에서 개인간 거래가 계속 발목을 잡아 당분간 접기로 했는데,
+//   들어갈 입구는 막아놓고 안내 문구만 "수수료 없이 개인에게 직접 파세요"라고
+//   남겨두면 읽은 사람이 없는 기능을 찾아 헤매게 된다. 접을 거면 말도 같이 접는다.
+//   (/market 라우트와 코드는 그대로 살아 있다 — 다시 열면 문구도 같이 되살릴 것)
 export const metadata = {
   title: '이용가이드 | 카비어',
-  description: '카비어 서비스를 시작하기 전 한눈에 쉽게 알아보기 — 개인 직거래, 딜러 경매, 검차의 차이.',
+  description: '카비어 서비스를 시작하기 전 한눈에 쉽게 알아보기 — 차 구경, 검차 리포트, 딜러 경매.',
 };
 
 const TRADE_TYPES = [
   {
-    tag: '개인 직거래',
-    icon: '🤝',
-    headline: '내가 정한 가격으로, 개인에게 직접',
-    desc: '판매자가 가격을 정해 올리고, 사려는 사람이 직접 문의합니다. 카비어는 연결만 하고 수수료를 받지 않습니다.',
-    points: ['등록비·중개 수수료 없음', '가격은 판매자가 정한 정찰가', '문의·가격 조정은 채팅으로'],
+    tag: '차 구경 · 검차',
+    icon: '🔍',
+    headline: '사기 전에, 남의 눈으로 한 번 더',
+    desc: '차종별로 평가사가 실제로 보고 적은 기록을 봅니다. 마음에 드는 차가 생기면 계약 전에 평가사를 부릅니다.',
+    points: ['차종별 실측 기록과 타본 사람 후기', '어디서 찾은 매물이든 검차할 수 있음', '사진과 진단 결과가 리포트로 남음'],
     cta: { label: '차 구경하기', href: '/cars' },
     accent: 'violet',
   },
@@ -30,17 +34,17 @@ const TRADE_TYPES = [
 ];
 
 const SELL_STEPS = [
-  { no: '01', title: '차량 등록', desc: '차량번호와 사진을 올리고 판매 가격을 적습니다. 무료입니다.' },
-  { no: '02', title: '카비어 검토', desc: '올려주신 내용을 카비어가 확인한 뒤 매물로 공개합니다.' },
-  { no: '03', title: '문의 받기', desc: '관심 있는 사람이 채팅으로 문의합니다. 가격 조정도 여기서 합니다.' },
-  { no: '04', title: '거래', desc: '직접 만나 차량을 확인하고 거래합니다. 명의이전은 당사자끼리 진행합니다.' },
+  { no: '01', title: '차량 등록', desc: '차량번호와 사진을 올리고 희망 가격을 적습니다. 등록비는 없습니다.' },
+  { no: '02', title: '카비어 검토', desc: '올려주신 내용을 1~2 영업일 안에 확인한 뒤 공개합니다.' },
+  { no: '03', title: '딜러 연락', desc: '매물을 본 딜러들이 값을 제시합니다. 여러 곳을 비교할 수 있습니다.' },
+  { no: '04', title: '최고가에 판매', desc: '가장 좋은 조건을 골라 거래합니다. 중개 수수료는 받지 않습니다.' },
 ];
 
 const BUY_STEPS = [
-  { no: '01', title: '매물 찾기', desc: '차종·가격·주행거리로 걸러서 봅니다. 진단 리포트가 있는 차는 배지가 붙습니다.' },
-  { no: '02', title: '문의하기', desc: '판매자에게 채팅으로 묻습니다. 연락처를 공개하지 않아도 됩니다.' },
-  { no: '03', title: '평가사 부르기', desc: '상태가 걱정되면 계약 전에 진단평가사를 부릅니다. 유료 서비스입니다.' },
-  { no: '04', title: '거래', desc: '리포트를 보고 판단한 뒤 거래합니다.' },
+  { no: '01', title: '차 구경하기', desc: '차종별로 평가사가 실제로 본 기록과, 타본 사람들의 후기를 읽습니다.' },
+  { no: '02', title: '매물 고르기', desc: '마음에 드는 차를 찾습니다. 어디서 찾은 매물이든 상관없습니다.' },
+  { no: '03', title: '평가사 부르기', desc: '계약 전에 평가사가 현장에 가서 봅니다. 유료 서비스입니다.' },
+  { no: '04', title: '리포트 보고 결정', desc: '사진과 진단 결과를 보고 판단합니다. 잘못 산 차는 되돌리기 어렵습니다.' },
 ];
 
 function StepList({ steps }: { steps: { no: string; title: string; desc: string }[] }) {
@@ -74,8 +78,8 @@ export default function GuidePage() {
       {/* 거래 유형 구분 */}
       <section className="max-w-5xl mx-auto px-6 py-14 md:py-16">
         <div className="text-center mb-10">
-          <h2 className="text-xl md:text-2xl font-black text-slate-900 mb-2">거래 방식 구분하기</h2>
-          <p className="text-sm text-slate-500">카비어에서 차를 파는 방법은 두 가지입니다.</p>
+          <h2 className="text-xl md:text-2xl font-black text-slate-900 mb-2">카비어를 쓰는 방법</h2>
+          <p className="text-sm text-slate-500">사는 쪽과 파는 쪽, 두 갈래입니다.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -144,7 +148,7 @@ export default function GuidePage() {
               <div>
                 <p className="text-sm font-black text-slate-900 mb-2">🔑 파는 분</p>
                 <p className="text-sm text-slate-500 leading-relaxed">
-                  리포트가 붙은 매물은 사는 쪽이 믿고 연락합니다. 상태를 설명하느라 실랑이할 일이 줄어듭니다.
+                  리포트가 붙은 차는 딜러가 값을 깎을 구실이 줄어듭니다. 상태를 설명하느라 실랑이할 일도 없습니다.
                 </p>
               </div>
               <div>

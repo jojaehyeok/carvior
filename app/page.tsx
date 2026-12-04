@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppFooter from '@/components/footermodal';
 import HomePromoPopups from '@/components/HomePromoPopups';
-// 개인 직거래를 접는 동안 홈에서 내려둔 것들 — 다시 열 때 주석만 풀면 된다.
+// 개인 직거래를 접는 동안 홈에서 내려둔 것 — 다시 열 때 주석만 풀면 된다.
 // import RecentListings from '@/components/home/RecentListings';
+import BrowseCarsTeaser from '@/components/home/BrowseCarsTeaser';
 import NoticeAndFaq from '@/components/home/NoticeAndFaq';
 // import SideRail from '@/components/SideRail';
 import { brandLogoSlug } from '@/lib/carBrand';
@@ -129,10 +130,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── 최근 올라온 차량 (개인 직거래) ──
-           2026-12-04: 개인 직거래를 당분간 접기로 해서 홈에서 내렸다(PG 심사 때문).
-           컴포넌트와 /market 라우트는 그대로 두었으니, 다시 열 때 이 두 줄만 살리면 된다. */}
+      {/* ── 차 구경하기 ──
+           2026-12-04: 이 자리엔 원래 "최근 올라온 차량"(개인 직거래 매물)이 있었다.
+           개인 직거래를 당분간 접기로 하면서(PG 심사 때문) 그 자리를 차종 페이지로 채웠다.
+           매물이 한 대도 없어도 보여줄 게 있다는 게 이쪽의 장점이다.
+           컴포넌트와 /market 라우트는 그대로 두었으니 되돌릴 때 아래 줄만 살리면 된다. */}
       {/* <RecentListings /> */}
+      <BrowseCarsTeaser />
 
       {/* ── 검차 서비스 이용안내 ──
            "사진 몇 장이 아니라 기록을 남긴다"는 주장만 있던 자리를, 실제로 어떻게 흘러가는지
