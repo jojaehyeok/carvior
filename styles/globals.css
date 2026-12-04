@@ -25,3 +25,40 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* ── 무한 띠(마퀴) ─────────────────────────────────────────────────────
+   같은 한 벌을 두 벌 깔고 -50%만큼 밀면 처음과 끝이 같은 그림이라 끊김이 안 보인다.
+
+   ⚠ 왜 JS(scrollLeft)로 하지 않는가:
+     초당 32px이면 한 프레임에 0.53px인데, scrollLeft에 0.53을 더하면 브라우저가
+     정수로 반올림해버려서 되읽으면 0이다. 매 프레임 0을 더하는 꼴이라 띠가 아예
+     안 움직인다. transform은 소수점이 그대로 살아 있고 합성(compositing) 단계에서
+     처리돼 리플로우도 없다.
+
+   ⚠ padding-right가 gap과 같아야 한다.
+     translateX(-50%)는 padding까지 포함한 폭의 절반이다. 꼬리 여백이 없으면
+     한 벌 폭과 정확히 어긋나서 이음매에서 간격이 한 칸씩 튄다. */
+@keyframes carvior-marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: carvior-marquee var(--marquee-duration, 40s) linear infinite;
+  will-change: transform;
+}
+
+/* 읽거나 누르려는 중이면 멈춘다. 글자가 도망가면 화만 난다. */
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
+/* 움직임을 꺼둔 사람에겐 아예 흐르지 않는다 — 멀미·전정기관 문제로 끄는 설정이라
+   "조금만 움직이는" 타협은 없다. 대신 손으로 밀어서 볼 수 있게 열어준다. */
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; }
+  .marquee { overflow-x: auto; }
+}

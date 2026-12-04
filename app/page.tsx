@@ -7,6 +7,7 @@ import HomePromoPopups from '@/components/HomePromoPopups';
 // 개인 직거래를 접는 동안 홈에서 내려둔 것 — 다시 열 때 주석만 풀면 된다.
 // import RecentListings from '@/components/home/RecentListings';
 import BrowseCarsTeaser from '@/components/home/BrowseCarsTeaser';
+import { AutoScrollRail } from '@/components/AutoScrollRail';
 import NoticeAndFaq from '@/components/home/NoticeAndFaq';
 // import SideRail from '@/components/SideRail';
 import { brandLogoSlug } from '@/lib/carBrand';
@@ -245,15 +246,25 @@ export default function HomePage() {
           <div className="max-w-7xl mx-auto px-6">
             <p className="text-xs font-bold tracking-widest uppercase text-violet-500 mb-2">REAL REVIEWS</p>
             <h2 className="text-2xl md:text-3xl font-black text-gray-900 mb-8">진단 받아보신 분들의 후기</h2>
-            <div className="flex gap-4 overflow-x-auto pb-2 -mx-6 px-6 snap-x snap-mandatory">
-              {reviews.map(r => {
+            {/* 가만히 둬도 흐른다. 글이라 차 카드(32px/s)보다 느린 20px/s다 —
+                빠르면 읽다가 놓친다. 마우스를 올리면 멈춘다.
+                ⚠ 후기가 4개 미만이면 흐르지도 되풀이하지도 않는다. 적을 때 되풀이하면
+                   같은 글이 여러 번 지나가 후기가 많은 것처럼 보인다. */}
+            <AutoScrollRail
+              items={reviews}
+              speed={20}
+              minPerSet={6}
+              minToFlow={4}
+              fade="slate"
+              className="-mx-6 px-6 pb-2"
+              render={(r, i) => {
                 const expanded = expandedReviewId === r.id;
                 return (
                   <button
-                    key={r.id}
+                    key={`${i}-${r.id}`}
                     type="button"
                     onClick={() => setExpandedReviewId(expanded ? null : r.id)}
-                    className="shrink-0 w-72 snap-start bg-white rounded-2xl border border-gray-100 p-5 text-left hover:border-gray-300 transition-colors"
+                    className="shrink-0 w-72 bg-white rounded-2xl border border-gray-100 p-5 text-left hover:border-gray-300 transition-colors"
                   >
                     <div className="flex items-center gap-1.5 mb-1">
                       {brandLogoSlug(r.carModel) && (
@@ -276,8 +287,8 @@ export default function HomePage() {
                     </div>
                   </button>
                 );
-              })}
-            </div>
+              }}
+            />
           </div>
         </section>
       )}

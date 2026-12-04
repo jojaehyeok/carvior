@@ -7,9 +7,9 @@
 // 흐르는 동작(무한 되감기·멈출 자리·reduced-motion)은 AutoScrollRail에 들어 있다.
 // 후기 띠와 같은 물건이라 한 곳에서만 고치면 되게 뺐다.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AutoScrollRail, RailHandle } from '@/components/AutoScrollRail';
+import { AutoScrollRail } from '@/components/AutoScrollRail';
 
 const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.store/api/v1';
 
@@ -86,7 +86,6 @@ function Tile({ c }: { c: ModelCard }) {
 export default function BrowseCarsTeaser() {
   const [cards, setCards] = useState<ModelCard[]>([]);
   const [loading, setLoading] = useState(true);
-  const rail = useRef<RailHandle>(null);
 
   useEffect(() => {
     fetch(`${API}/car-models`)
@@ -114,23 +113,9 @@ export default function BrowseCarsTeaser() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {cards.length > 1 && (
-            <div className="hidden sm:flex items-center gap-1.5">
-              <button
-                onClick={() => rail.current?.nudge(-1)} aria-label="이전"
-                className="w-9 h-9 rounded-full border border-slate-200 text-slate-500 grid place-items-center text-lg hover:border-violet-300 hover:text-violet-600 active:scale-90 transition-all"
-              >‹</button>
-              <button
-                onClick={() => rail.current?.nudge(1)} aria-label="다음"
-                className="w-9 h-9 rounded-full border border-slate-200 text-slate-500 grid place-items-center text-lg hover:border-violet-300 hover:text-violet-600 active:scale-90 transition-all"
-              >›</button>
-            </div>
-          )}
-          <Link href="/cars" className="text-sm font-bold text-violet-600 hover:underline">
-            전체 보기 →
-          </Link>
-        </div>
+        <Link href="/cars" className="shrink-0 text-sm font-bold text-violet-600 hover:underline">
+          전체 보기 →
+        </Link>
       </div>
 
       {loading ? (
@@ -162,7 +147,6 @@ export default function BrowseCarsTeaser() {
       ) : (
         <>
           <AutoScrollRail
-            ref={rail}
             items={cards}
             speed={SPEED_PX_PER_SEC}
             minPerSet={8}

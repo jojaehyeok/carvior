@@ -13,7 +13,7 @@ import { useParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { clsx } from 'clsx';
 import { useApiToken } from '@/lib/useApiToken';
-import { AutoScrollRail, RailHandle } from '@/components/AutoScrollRail';
+import { AutoScrollRail } from '@/components/AutoScrollRail';
 
 /**
  * 후기가 이 수 미만이면 띠를 흘리지 않는다.
@@ -411,7 +411,6 @@ export default function CarModelDetailPage() {
   const [writing, setWriting] = useState(false);
   const [acted, setActed] = useState<Record<number, 'helpful' | 'reported'>>({});
   const [allReviews, setAllReviews] = useState(false);
-  const reviewRail = useRef<RailHandle>(null);
 
   const load = useCallback(() => {
     if (!slug) return;
@@ -632,7 +631,6 @@ export default function CarModelDetailPage() {
               <div className="mt-4">
                 {/* 글이라 차 카드보다 느리게 흐른다 — 빠르면 읽다가 놓친다. */}
                 <AutoScrollRail
-                  ref={reviewRail}
                   items={data.reviews}
                   speed={20}
                   minPerSet={6}
