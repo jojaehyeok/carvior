@@ -201,8 +201,14 @@ function InspectionInner() {
         const err = await res.json().catch(() => null);
         throw new Error(err?.message ?? '접수에 실패했습니다.');
       }
+      // 서버가 이 건에만 쓰는 입금액을 정해준다 — 정가에 건마다 다른 끝 2자리가 붙는다.
+      // 그 끝자리로 입금을 자동으로 찾아내므로, 화면에는 반드시 서버 값을 보여줘야 한다.
+      // 못 받아오면 정가로 떨어진다(자동 매칭만 안 될 뿐 접수는 정상).
+      const payload = await res.json().catch(() => null);
+      const asked: number = Number(payload?.data?.depositAmount) || amount;
+
       if (unconfirmed) setConsultSent(true);
-      setDone({ amount, unconfirmed });
+      setDone({ amount: asked, unconfirmed });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e: any) {
       alert(e?.message ?? '접수 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
@@ -245,6 +251,13 @@ function InspectionInner() {
               <span className="font-black text-violet-600">{won(done.amount)}</span>
             </div>
           </div>
+          {!done.unconfirmed && (
+            // 끝자리가 이 건의 식별번호다. 반올림해서 넣으면 자동 확인이 안 되고
+            // 사람이 찾아야 하므로, 금액을 고치지 말라고 분명히 말해둔다.
+            <p className="text-[11px] text-violet-600 font-bold leading-relaxed mb-2">
+              ⚠️ 끝자리까지 정확히 입금해주세요. 이 금액으로 입금을 확인합니다.
+            </p>
+          )}
           <p className="text-[11px] text-slate-400 leading-relaxed mb-5">
             입금자명은 신청하신 성함으로 보내주시면 확인이 빠릅니다.
           </p>
