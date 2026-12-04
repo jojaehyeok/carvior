@@ -39,11 +39,15 @@ function Silhouette() {
   );
 }
 
+// ⚠ 카드 폭은 반드시 **고정값**이다.
+//   흐르는 띠는 width:max-content인데, %는 부모 폭을 알아야 계산된다. 부모가 "내용만큼"이라
+//   계산이 순환하고, 브라우저는 포기하고 사진 원본 크기로 벌려버린다 — 카드 한 장이 화면을
+//   통째로 먹었다. 이 띠 안에 들어가는 카드는 전부 px로 적을 것.
 function Tile({ c }: { c: ModelCard }) {
   return (
     <Link
       href={`/cars/${c.slug}`}
-      className="group shrink-0 w-[46%] sm:w-[31%] lg:w-[23%] rounded-2xl border border-slate-200 bg-white overflow-hidden hover:border-violet-300 hover:shadow-xl hover:shadow-violet-50 transition-all"
+      className="group shrink-0 w-[210px] sm:w-[250px] lg:w-[285px] rounded-2xl border border-slate-200 bg-white overflow-hidden hover:border-violet-300 hover:shadow-xl hover:shadow-violet-50 transition-all"
     >
       <div className="relative aspect-[4/3] bg-slate-50 overflow-hidden">
         {c.photoUrl ? (

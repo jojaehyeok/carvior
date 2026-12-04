@@ -638,7 +638,8 @@ export default function CarModelDetailPage() {
                   fade="slate"
                   className="-mx-5 px-5 pb-2"
                   render={(r, i) => (
-                    <div key={`${i}-${r.id}`} className="shrink-0 w-[85%] sm:w-[52%] lg:w-[34%]">
+                    // ⚠ %가 아니라 고정폭 — 위 띠와 같은 이유(width:max-content 안에서 %는 순환한다)
+                    <div key={`${i}-${r.id}`} className="shrink-0 w-[290px] sm:w-[340px]">
                       <ReviewCard
                         r={r}
                         compact
