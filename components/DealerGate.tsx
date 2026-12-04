@@ -96,10 +96,17 @@ export default function DealerGate({ children }: Props) {
               </button>
             </div>
 
+            {/* 메일플러그가 carvior.kr 에만 달려 있어서 partner@carvior.store 로 오던 메일은
+                아무 데도 닿지 않았다 — 가입하려는 딜러를 그대로 흘려보내던 자리다.
+                전화를 같이 두는 이유도 같다: 여기서 막히면 그 딜러는 다시 안 온다. */}
             <p className="text-center text-white/20 text-xs mt-6">
               딜러 코드가 없으신가요?{' '}
-              <a href="mailto:partner@carvior.store" className="text-purple-400 hover:underline">
+              <a href="mailto:cs@carvior.kr" className="text-purple-400 hover:underline">
                 파트너 신청
+              </a>
+              {' · '}
+              <a href="tel:07041382017" className="text-purple-400 hover:underline">
+                070-4138-2017
               </a>
             </p>
           </div>
