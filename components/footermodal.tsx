@@ -50,7 +50,7 @@ export default function AppFooter() {
               <div className="space-y-2">
                 <p className="mb-3 text-base font-bold text-gray-900">고객센터</p>
                 <p className="text-lg font-bold text-violet-600">070-4138-2017</p>
-                <p><span className="text-gray-400">이메일 :</span> cs@carvior.com</p>
+                <p><span className="text-gray-400">이메일 :</span> cs@carvior.kr</p>
                 <p className="pt-2 text-xs text-gray-400">평일 09:00 - 18:00 (주말/공휴일 휴무)</p>
               </div>
             </div>
@@ -180,7 +180,7 @@ export default function AppFooter() {
 
                   <div className="pt-4 text-gray-500 border-t border-gray-200">
                     <p>주소: 경기도 안산시 단원구 원포공원1로 59, A동 5층 2호(초지동, 신명트윈타워)</p>
-                    <p>이메일: cs@carvior.com</p>
+                    <p>이메일: cs@carvior.kr</p>
                     <p>회사: 카비어 주식회사 / 사업자등록번호: 889-81-03879</p>
                     <p>대표: 조재혁</p>
                   </div>
