@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppFooter from '@/components/footermodal';
 import HomePromoPopups from '@/components/HomePromoPopups';
-import RecentListings from '@/components/home/RecentListings';
+// 개인 직거래를 접는 동안 홈에서 내려둔 것들 — 다시 열 때 주석만 풀면 된다.
+// import RecentListings from '@/components/home/RecentListings';
 import NoticeAndFaq from '@/components/home/NoticeAndFaq';
-import SideRail from '@/components/SideRail';
+// import SideRail from '@/components/SideRail';
 import { brandLogoSlug } from '@/lib/carBrand';
 import { useSession } from 'next-auth/react';
 import { isApprovedDealer } from '@/lib/dealerAccess';
@@ -115,9 +116,9 @@ export default function HomePage() {
                 className="bg-violet-600 hover:bg-violet-500 text-white font-black px-7 py-3.5 rounded-xl text-sm transition-colors">
                 내 차 팔기 (무료) →
               </Link>
-              <Link href="/market"
+              <Link href="/cars"
                 className="bg-white hover:bg-violet-50 border border-violet-200 text-violet-700 font-bold px-7 py-3.5 rounded-xl text-sm transition-colors">
-                내 차 사기
+                차 구경하기
               </Link>
               <Link href="/inspection"
                 className="bg-transparent hover:bg-slate-100 border border-slate-200 text-slate-500 font-bold px-7 py-3.5 rounded-xl text-sm transition-colors">
@@ -129,8 +130,9 @@ export default function HomePage() {
       </section>
 
       {/* ── 최근 올라온 차량 (개인 직거래) ──
-           브랜드 소개보다 실제 매물이 먼저 보여야 거래 사이트로 읽힌다. */}
-      <RecentListings />
+           2026-12-04: 개인 직거래를 당분간 접기로 해서 홈에서 내렸다(PG 심사 때문).
+           컴포넌트와 /market 라우트는 그대로 두었으니, 다시 열 때 이 두 줄만 살리면 된다. */}
+      {/* <RecentListings /> */}
 
       {/* ── 검차 서비스 이용안내 ──
            "사진 몇 장이 아니라 기록을 남긴다"는 주장만 있던 자리를, 실제로 어떻게 흘러가는지
@@ -417,8 +419,9 @@ export default function HomePage() {
       </section>
 
 
-      {/* 최근 본 차량 · 찜 · 맨 위로 — 어느 화면에서나 오른쪽에 붙어 있다 */}
-      <SideRail />
+      {/* 최근 본 차량 · 찜 — 매물(/market) 전용 패널이라 홈에서는 같이 내렸다.
+          /market 안에서는 그대로 뜬다. */}
+      {/* <SideRail /> */}
 
       <AppFooter />
     </div>

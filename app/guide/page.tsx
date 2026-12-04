@@ -15,7 +15,7 @@ const TRADE_TYPES = [
     headline: '내가 정한 가격으로, 개인에게 직접',
     desc: '판매자가 가격을 정해 올리고, 사려는 사람이 직접 문의합니다. 카비어는 연결만 하고 수수료를 받지 않습니다.',
     points: ['등록비·중개 수수료 없음', '가격은 판매자가 정한 정찰가', '문의·가격 조정은 채팅으로'],
-    cta: { label: '매물 둘러보기', href: '/market' },
+    cta: { label: '차 구경하기', href: '/cars' },
     accent: 'violet',
   },
   {
@@ -186,8 +186,8 @@ export default function GuidePage() {
             <Link href="/sell/register" className="bg-violet-600 hover:bg-violet-700 text-white font-black px-7 py-3.5 rounded-xl text-sm transition-colors">
               내 차 팔기 (무료)
             </Link>
-            <Link href="/market" className="bg-white hover:bg-violet-50 border border-violet-200 text-violet-700 font-bold px-7 py-3.5 rounded-xl text-sm transition-colors">
-              내 차 사기
+            <Link href="/cars" className="bg-white hover:bg-violet-50 border border-violet-200 text-violet-700 font-bold px-7 py-3.5 rounded-xl text-sm transition-colors">
+              차 구경하기
             </Link>
           </div>
         </div>

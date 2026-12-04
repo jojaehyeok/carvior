@@ -169,10 +169,10 @@ function PricePageInner() {
                   070-4138-2017
                 </a>
                 <a
-                  href="/market"
+                  href="/cars"
                   className="text-xs font-bold text-white bg-black rounded-xl px-4 py-2.5 hover:bg-gray-800 transition-colors"
                 >
-                  등록된 매물 보기 →
+                  차 구경하기 →
                 </a>
               </div>
             </div>

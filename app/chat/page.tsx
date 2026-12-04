@@ -74,10 +74,10 @@ export default function ChatListPage() {
           <div className="bg-white border border-gray-200 rounded-2xl py-16 text-center">
             <p className="text-sm text-gray-500 mb-6">아직 주고받은 대화가 없습니다.</p>
             <Link
-              href="/market"
+              href="/cars"
               className="inline-block bg-violet-600 hover:bg-violet-700 text-white font-black px-6 py-3 rounded-xl text-sm transition-colors"
             >
-              매물 둘러보기
+              차 구경하기
             </Link>
           </div>
         ) : (

@@ -5,11 +5,11 @@ export type SiteConfig = typeof siteConfig;
 // 전엔 NextUI 템플릿 기본값(HelpCenter·Dashboard·모의진단)이 그대로 남아 있었다.
 export const siteConfig = {
   name: "카비어(Carvior) - 중고차 진단 수출 플랫폼",
-  description: "중고차 검차·진단 리포트, 개인 직거래, 수출·폐차 견적까지 — 카비어",
+  description: "중고차 검차·진단 리포트, 차종별 실측 데이터, 수출·폐차 견적까지 — 카비어",
   navItems: [
     {
-      label: "내 차 사기",
-      href: "/market",
+      label: "차 구경하기",
+      href: "/cars",
     },
     {
       label: "내 차 팔기",
@@ -28,8 +28,8 @@ export const siteConfig = {
   // ⚠ /dealer-inspection·/price·/inspection은 메뉴에 올리지 않는다(2026-11-25 유저 지시).
   navMenuItems: [
     {
-      label: "내 차 사기",
-      href: "/market",
+      label: "차 구경하기",
+      href: "/cars",
     },
     {
       label: "내 차 팔기",

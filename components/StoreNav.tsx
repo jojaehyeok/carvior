@@ -13,8 +13,11 @@ import { clsx } from 'clsx';
 //    딜러에게는 로그인 후 홈(app/page.tsx의 isDealer 블록)에서만 안내한다.
 //  · /price : 시세 조회가 지금 동작하지 않는다(EnCarAPI 구독 끊김).
 //  · /inspection : 검차 신청은 메뉴에 걸지 않는다.
+//  · /market : 개인 직거래는 당분간 접어둔다(2026-12-04 유저 지시) — PG 계약 심사에서
+//    개인간 거래가 계속 발목을 잡아서다. 라우트는 살아 있고 메뉴에서만 내렸다.
+//    대신 그 자리에 "차 구경하기"(/cars)를 넣는다 — 팔 물건이 없어도 성립하는 입구다.
 const NAV_LINKS: { label: string; href: string; badge?: string }[] = [
-  { label: '내차 사기',   href: '/market' },
+  { label: '차 구경하기', href: '/cars' },
   { label: '내차 팔기',   href: '/sell' },
   { label: '수출·폐차 견적받기', href: '/export-scrap' },
   { label: '스마트옥션', href: '/auction', badge: '딜러' },
@@ -24,7 +27,8 @@ export default function StoreNav({ transparent }: { transparent?: boolean }) {
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   // 돋보기 — 전엔 onClick이 없는 장식이라 눌러도 아무 일이 없었다.
-  // 누르면 입력칸이 열리고, 넣은 말로 매물을 찾아 /market으로 보낸다.
+  // 누르면 입력칸이 열리고, 넣은 말로 차종을 찾아 /cars로 보낸다.
+  // (전엔 /market으로 보냈는데, 개인 직거래를 접으면서 갈 곳이 없어졌다)
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
   const pathname = usePathname();
@@ -40,7 +44,7 @@ export default function StoreNav({ transparent }: { transparent?: boolean }) {
     setSearchOpen(false);
     setSearchText('');
     setOpen(false);
-    router.push(`/market?q=${encodeURIComponent(q)}`);
+    router.push(`/cars?q=${encodeURIComponent(q)}`);
   };
 
   // 로그인 화면은 비즈처럼 한 장으로 둔다 — 로고를 눌러 홈으로 나간다
