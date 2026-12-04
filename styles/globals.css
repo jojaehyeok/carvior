@@ -1,3 +1,27 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ⚠ 전역 CSS는 **이 파일**이다. app/globals.css도 있지만 아무 데서도 import하지 않는
+   죽은 파일이다(layout.tsx가 읽는 건 @/styles/globals.css 하나뿐). 거기 적으면
+   빌드 결과에 아예 들어가지 않는다 — 2026-12-04에 실제로 그렇게 한 번 날렸다. */
+
+/* 가로로 미는 띠(차 구경·후기 캐러셀, 필터 칩 줄)에서 스크롤바를 감춘다.
+   ⚠ overflow는 그대로 둔다 — 손가락·트랙패드로는 밀려야 하고 키보드 포커스도
+   따라가야 한다. 막아버리면 마우스만 쓰는 사람이 끝까지 못 간다(그래서 화살표도 같이 둔다). */
+.no-scrollbar {
+  -ms-overflow-style: none;  /* 구형 Edge */
+  scrollbar-width: none;     /* Firefox */
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;             /* Chrome · Safari */
+}
+
+/* 흐르는 띠 안의 후기 카드는 길이가 제각각이라 그대로 두면 카드 높이가 춤을 춘다.
+   네 줄에서 자르고 "모두 보기"로 전문을 펼치게 한다. */
+.clamp-4 {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

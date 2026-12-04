@@ -1,32 +1,20 @@
-'use client';
-
 // 홈 "차 구경하기" 띠 — 가만히 둬도 옆으로 계속 흐르는 무한 띠.
 //
 // ⚠ 샘플 차를 섞지 않는다. 매물 목록에서 샘플을 쓴 건 "살 수 있는 차가 있다"는 인상을
 //   주기 위한 거였지만, 여긴 **우리가 실제로 본 차**를 세는 자리다. 지어낸 차를 끼우면
 //   "12대 진단" 같은 숫자 전체가 믿을 수 없게 된다. 비면 비었다고 쓴다.
 //
-// 저절로 움직이는 것에는 대가가 있다. 읽으려는 순간 글자가 도망가면 화만 난다. 그래서:
-//   · 마우스를 올리거나 포커스가 들어오면 멈춘다(읽거나 누르려는 중이다)
-//   · 손가락·트랙패드로 밀면 잠시 양보하고, 손을 떼고 조금 지나면 다시 흐른다
-//   · 다른 탭에 가 있는 동안엔 돌리지 않는다(배터리를 쓸 이유가 없다)
-//   · prefers-reduced-motion을 켠 사람에겐 **아예 움직이지 않는다** — 멀미나 전정기관
-//     문제로 꺼둔 설정이라 "조금만 움직이는" 타협은 없다
-//
-// 무한은 목록을 두 벌 깔고, 한 벌 폭을 지나는 순간 scrollLeft에서 그만큼 빼는 방식이다.
-// 같은 그림이 이어지므로 눈에는 끊김이 보이지 않는다.
+// 흐르는 동작(무한 되감기·멈출 자리·reduced-motion)은 AutoScrollRail에 들어 있다.
+// 후기 띠와 같은 물건이라 한 곳에서만 고치면 되게 뺐다.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { AutoScrollRail, RailHandle } from '@/components/AutoScrollRail';
 
 const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.store/api/v1';
 
 /** 초당 흐르는 픽셀. 읽을 수 있을 만큼 느려야 한다 — 빠르면 그냥 광고 배너가 된다. */
 const SPEED_PX_PER_SEC = 32;
-/** 손으로 민 뒤 다시 저절로 흐르기까지. 너무 짧으면 손가락과 싸우는 느낌이 난다. */
-const RESUME_DELAY_MS = 2500;
-/** 한 벌이 이것보다 적으면 화면이 비므로 목록을 여러 번 되풀이해 한 벌을 만든다. */
-const MIN_PER_SET = 8;
 
 interface ModelCard {
   slug: string;
@@ -98,11 +86,7 @@ function Tile({ c }: { c: ModelCard }) {
 export default function BrowseCarsTeaser() {
   const [cards, setCards] = useState<ModelCard[]>([]);
   const [loading, setLoading] = useState(true);
-  const railRef = useRef<HTMLDivElement>(null);
-
-  // rAF 안에서 읽는 값들 — state로 두면 매 프레임 리렌더가 돌아 띠가 끊긴다.
-  const pausedRef = useRef(false);
-  const resumeAtRef = useRef(0);
+  const rail = useRef<RailHandle>(null);
 
   useEffect(() => {
     fetch(`${API}/car-models`)
@@ -117,65 +101,7 @@ export default function BrowseCarsTeaser() {
       .finally(() => setLoading(false));
   }, []);
 
-  // 한 벌(set). 차종이 적어도 화면이 비지 않도록 되풀이해서 채운다.
-  const set = useMemo(() => {
-    if (!cards.length) return [];
-    const reps = Math.max(1, Math.ceil(MIN_PER_SET / cards.length));
-    return Array.from({ length: reps }).flatMap(() => cards);
-  }, [cards]);
-
-  const hold = useCallback(() => { resumeAtRef.current = Date.now() + RESUME_DELAY_MS; }, []);
-
-  useEffect(() => {
-    const el = railRef.current;
-    if (!el || set.length === 0) return;
-
-    // 움직임을 꺼둔 사람에겐 흐르지 않는다. 손으로 미는 것만 남는다.
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (reduce?.matches) return;
-
-    let raf = 0;
-    let last = performance.now();
-
-    const step = (now: number) => {
-      const dt = Math.min(now - last, 100) / 1000; // 탭을 다시 열었을 때 확 튀지 않게 상한
-      last = now;
-
-      const running =
-        !pausedRef.current && Date.now() >= resumeAtRef.current && !document.hidden;
-
-      if (running) el.scrollLeft += SPEED_PX_PER_SEC * dt;
-
-      // 두 벌 중 한 벌을 지났으면 그만큼 빼준다. 같은 그림이라 눈에는 안 보인다.
-      //
-      // ⚠ 왼쪽(scrollLeft===0)에서도 되감고 싶지만, 처음 켜질 때도 0이라 그렇게 하면
-      //   띠가 뜨자마자 한 번 튄다. 브라우저가 0 아래로는 못 가게 막아주므로 왼쪽은
-      //   그냥 벽으로 두고, 되감기는 왼쪽 화살표에서만 처리한다(아래 nudge).
-      const half = el.scrollWidth / 2;
-      if (half > 0 && el.scrollLeft >= half) el.scrollLeft -= half;
-
-      raf = requestAnimationFrame(step);
-    };
-
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [set]);
-
-  const nudge = (dir: 1 | -1) => {
-    const el = railRef.current;
-    if (!el) return;
-    hold();
-    const amount = Math.max(el.clientWidth * 0.85, 240);
-    // 왼쪽 끝에서 더 왼쪽을 누르면 두 번째 벌의 같은 자리로 순간이동한 뒤 민다.
-    // 그림이 같으니 건너뛴 티가 안 나고, 띠가 왼쪽에서 막히지 않는다.
-    if (dir === -1 && el.scrollLeft < amount) {
-      const half = el.scrollWidth / 2;
-      if (half > 0) el.scrollLeft += half;
-    }
-    el.scrollBy({ left: dir * amount, behavior: 'smooth' });
-  };
-
-  const total = cards.reduce((a, c) => a + c.inspectedCount, 0);
+  const total = useMemo(() => cards.reduce((a, c) => a + c.inspectedCount, 0), [cards]);
 
   return (
     <section className="max-w-7xl mx-auto px-6 py-14 md:py-16">
@@ -189,14 +115,14 @@ export default function BrowseCarsTeaser() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {set.length > 1 && (
+          {cards.length > 1 && (
             <div className="hidden sm:flex items-center gap-1.5">
               <button
-                onClick={() => nudge(-1)} aria-label="이전"
+                onClick={() => rail.current?.nudge(-1)} aria-label="이전"
                 className="w-9 h-9 rounded-full border border-slate-200 text-slate-500 grid place-items-center text-lg hover:border-violet-300 hover:text-violet-600 active:scale-90 transition-all"
               >‹</button>
               <button
-                onClick={() => nudge(1)} aria-label="다음"
+                onClick={() => rail.current?.nudge(1)} aria-label="다음"
                 className="w-9 h-9 rounded-full border border-slate-200 text-slate-500 grid place-items-center text-lg hover:border-violet-300 hover:text-violet-600 active:scale-90 transition-all"
               >›</button>
             </div>
@@ -235,31 +161,15 @@ export default function BrowseCarsTeaser() {
         </div>
       ) : (
         <>
-          <div className="relative">
-            {/* 양 끝 그라데이션 — 띠가 화면 밖으로 이어진다는 걸 알려준다.
-                pointer-events-none이 없으면 이 덮개가 카드 클릭을 먹는다. */}
-            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-white to-transparent z-10" />
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white to-transparent z-10" />
-
-            <div
-              ref={railRef}
-              onMouseEnter={() => { pausedRef.current = true; }}
-              onMouseLeave={() => { pausedRef.current = false; }}
-              onFocusCapture={() => { pausedRef.current = true; }}
-              onBlurCapture={() => { pausedRef.current = false; }}
-              onPointerDown={hold}
-              onWheel={hold}
-              onTouchStart={hold}
-              className="flex gap-4 overflow-x-auto no-scrollbar -mx-6 px-6 pb-2"
-            >
-              {/* 같은 한 벌을 두 번 깐다. 두 번째 벌이 첫 번째 자리를 이어받아 끊김이 안 보인다.
-                  ⚠ 두 번째 벌은 화면에 똑같이 보이는 복제라 읽어주는 장치에는 숨긴다. */}
-              {set.map((c, i) => <Tile key={`a-${i}-${c.slug}`} c={c} />)}
-              <div className="contents" aria-hidden="true">
-                {set.map((c, i) => <Tile key={`b-${i}-${c.slug}`} c={c} />)}
-              </div>
-            </div>
-          </div>
+          <AutoScrollRail
+            ref={rail}
+            items={cards}
+            speed={SPEED_PX_PER_SEC}
+            minPerSet={8}
+            minToFlow={2}
+            className="-mx-6 px-6 pb-2"
+            render={(c, i) => <Tile key={`${i}-${c.slug}`} c={c} />}
+          />
 
           {total > 0 && (
             <p className="mt-5 text-center text-xs text-slate-400 font-medium">

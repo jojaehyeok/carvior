@@ -7,12 +7,22 @@
 // "누유 58%"가 아니라 **"확인된 12대 중 7대"**로 쓴다. 분모를 숨기면 3대 중 2대도
 // 67%가 되어 버리고, 그건 사실상 거짓말이다.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { clsx } from 'clsx';
 import { useApiToken } from '@/lib/useApiToken';
+import { AutoScrollRail, RailHandle } from '@/components/AutoScrollRail';
+
+/**
+ * 후기가 이 수 미만이면 띠를 흘리지 않는다.
+ *
+ * ⚠ 되풀이가 거짓말이 되는 지점이다. 후기 3개를 무한 띠로 돌리면 같은 글이 여러 번
+ *   지나가고, 보는 사람은 그만큼 많다고 읽는다. 차 카드는 "16대 진단"이라고 숫자가
+ *   박혀 있어 괜찮지만 후기는 그런 닻이 없다. 적을 땐 그냥 세워 둔다.
+ */
+const REVIEWS_FLOW_FROM = 4;
 
 const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.store/api/v1';
 
@@ -184,12 +194,13 @@ function PhotoStrip({ photos, title }: { photos: { url: string }[]; title: strin
   );
 }
 
-function ReviewCard({ r, onHelpful, onReport, canAct }: {
-  r: Review; onHelpful: () => void; onReport: () => void; canAct: boolean;
+function ReviewCard({ r, onHelpful, onReport, canAct, compact }: {
+  r: Review; onHelpful: () => void; onReport: () => void; canAct: boolean; compact?: boolean;
 }) {
   const meta = [r.carYear ? `${r.carYear}년식` : null, r.trim, fmtOwned(r.ownedMonths)].filter(Boolean);
+  const body = compact ? 'mt-1 text-sm text-slate-700 leading-relaxed clamp-4' : 'mt-1 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap';
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className={clsx('rounded-2xl border border-slate-200 bg-white p-5', compact && 'h-full flex flex-col')}>
       <div className="flex items-center gap-2 flex-wrap">
         <Stars value={r.rating} />
         <span className="text-xs font-black text-slate-700">{r.displayName}</span>
@@ -206,17 +217,17 @@ function ReviewCard({ r, onHelpful, onReport, canAct }: {
       {r.goodText && (
         <div className="mt-3">
           <p className="text-xs font-black text-emerald-600">👍 좋았던 점</p>
-          <p className="mt-1 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{r.goodText}</p>
+          <p className={body}>{r.goodText}</p>
         </div>
       )}
       {r.badText && (
         <div className="mt-3">
           <p className="text-xs font-black text-rose-500">👎 아쉬웠던 점</p>
-          <p className="mt-1 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{r.badText}</p>
+          <p className={body}>{r.badText}</p>
         </div>
       )}
 
-      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-3">
+      <div className={clsx('mt-4 pt-3 border-t border-slate-100 flex items-center gap-3', compact && 'mt-auto')}>
         <button
           onClick={onHelpful} disabled={!canAct}
           className="text-[11px] font-bold text-slate-500 hover:text-violet-600 disabled:text-slate-300 disabled:cursor-not-allowed transition-colors"
@@ -399,6 +410,8 @@ export default function CarModelDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [writing, setWriting] = useState(false);
   const [acted, setActed] = useState<Record<number, 'helpful' | 'reported'>>({});
+  const [allReviews, setAllReviews] = useState(false);
+  const reviewRail = useRef<RailHandle>(null);
 
   const load = useCallback(() => {
     if (!slug) return;
@@ -598,7 +611,7 @@ export default function CarModelDetailPage() {
             <p className="mt-5 text-center text-xs text-slate-400 font-medium">
               아직 후기가 없어요. 첫 번째로 남겨주시면 다음 사람이 덜 헤맵니다.
             </p>
-          ) : (
+          ) : allReviews || mine < REVIEWS_FLOW_FROM ? (
             <div className="mt-4 space-y-3">
               {data.reviews.map((r) => (
                 <ReviewCard
@@ -614,6 +627,42 @@ export default function CarModelDetailPage() {
                 />
               ))}
             </div>
+          ) : (
+            <>
+              <div className="mt-4">
+                {/* 글이라 차 카드보다 느리게 흐른다 — 빠르면 읽다가 놓친다. */}
+                <AutoScrollRail
+                  ref={reviewRail}
+                  items={data.reviews}
+                  speed={20}
+                  minPerSet={6}
+                  minToFlow={REVIEWS_FLOW_FROM}
+                  fade="slate"
+                  className="-mx-5 px-5 pb-2"
+                  render={(r, i) => (
+                    <div key={`${i}-${r.id}`} className="shrink-0 w-[85%] sm:w-[52%] lg:w-[34%]">
+                      <ReviewCard
+                        r={r}
+                        compact
+                        canAct={!!token && !acted[r.id]}
+                        onHelpful={() => act(r.id, 'helpful')}
+                        onReport={() => {
+                          if (confirm('이 후기를 신고할까요? 광고·비방·허위라고 판단되면 운영이 확인합니다.')) {
+                            act(r.id, 'report');
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
+                />
+              </div>
+              <button
+                onClick={() => setAllReviews(true)}
+                className="mt-3 w-full rounded-xl border border-slate-200 bg-white py-3 text-xs font-black text-slate-600 hover:border-violet-300 hover:text-violet-600 transition-colors"
+              >
+                후기 {mine}개 모두 보기
+              </button>
+            </>
           )}
         </section>
 

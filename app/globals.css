@@ -24,14 +24,3 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
-
-/* 가로로 미는 띠(차 구경 캐러셀, 필터 칩 줄)에서 스크롤바를 감춘다.
-   ⚠ overflow는 그대로 둔다 — 손가락·트랙패드로는 밀려야 하고, 키보드 포커스도
-   따라가야 한다. 막아버리면 마우스만 쓰는 사람이 끝까지 못 간다(그래서 화살표도 같이 둔다). */
-.no-scrollbar {
-  -ms-overflow-style: none;  /* 구형 Edge */
-  scrollbar-width: none;     /* Firefox */
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;             /* Chrome · Safari */
-}
