@@ -30,6 +30,10 @@ interface Review {
   helpfulCount: number;
   createdAt: string;
 }
+interface NeighborBrief {
+  slug: string; maker: string; name: string;
+  photoUrl: string | null; inspectedCount: number;
+}
 interface ModelDetail {
   slug: string; maker: string; name: string; category: string;
   inspectedCount: number;
@@ -44,6 +48,9 @@ interface ModelDetail {
   reviews: Review[];
   reviewCount: number;
   avgRating: number | null;
+  prev: NeighborBrief | null;
+  next: NeighborBrief | null;
+  position: { index: number; total: number } | null;
 }
 
 function fmtKm(n: number | null) {
@@ -341,6 +348,46 @@ function ReviewForm({ slug, token, onDone }: { slug: string; token: string; onDo
   );
 }
 
+/** 옆 차종으로 넘어가는 카드. 한 대 보고 끝내지 말고 계속 구경하라는 자리다. */
+function NeighborCard({ n, side }: { n: NeighborBrief; side: 'prev' | 'next' }) {
+  const isNext = side === 'next';
+  return (
+    <Link
+      href={`/cars/${n.slug}`}
+      className={clsx(
+        'group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 hover:border-violet-300 hover:shadow-lg hover:shadow-violet-50 transition-all',
+        isNext && 'flex-row-reverse text-right',
+      )}
+    >
+      <div className="w-20 h-16 rounded-xl bg-slate-100 overflow-hidden shrink-0">
+        {n.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={n.photoUrl} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+        ) : (
+          <div className="w-full h-full grid place-items-center">
+            <svg viewBox="0 0 500 280" fill="none" className="w-3/5 opacity-25">
+              <rect x="40" y="140" width="420" height="100" rx="20" fill="#0f172a" />
+              <path d="M110 140 L155 75 H345 L390 140Z" fill="#0f172a" />
+              <circle cx="130" cy="220" r="40" fill="#334155" />
+              <circle cx="370" cy="220" r="40" fill="#334155" />
+            </svg>
+          </div>
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-black text-violet-500">{isNext ? '다음 차 →' : '← 이전 차'}</p>
+        <p className="text-[11px] font-bold text-slate-400 mt-1 truncate">{n.maker}</p>
+        <p className="text-sm font-black text-slate-900 truncate group-hover:text-violet-600 transition-colors">
+          {n.name}
+        </p>
+        {n.inspectedCount > 0 && (
+          <p className="text-[10px] font-bold text-slate-400 mt-0.5">{n.inspectedCount}대 진단</p>
+        )}
+      </div>
+    </Link>
+  );
+}
+
 export default function CarModelDetailPage() {
   const params = useParams<{ slug: string }>();
   const slug = String(params?.slug ?? '');
@@ -569,6 +616,24 @@ export default function CarModelDetailPage() {
             </div>
           )}
         </section>
+
+        {/* ── 다음 차 ── */}
+        {(data.prev || data.next) && (
+          <div className="mt-10">
+            <div className="flex items-center justify-center gap-3 mb-3">
+              <span className="h-px flex-1 bg-slate-200" />
+              <p className="text-[11px] font-black text-slate-400 shrink-0">
+                다른 차도 구경해보세요
+                {data.position && ` · ${data.position.index} / ${data.position.total}`}
+              </p>
+              <span className="h-px flex-1 bg-slate-200" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {data.prev ? <NeighborCard n={data.prev} side="prev" /> : <div className="hidden sm:block" />}
+              {data.next && <NeighborCard n={data.next} side="next" />}
+            </div>
+          </div>
+        )}
 
         {/* ── 마무리 ── */}
         <div className="mt-10 rounded-2xl bg-gradient-to-br from-violet-600 to-violet-700 p-6 sm:p-8 text-center">
