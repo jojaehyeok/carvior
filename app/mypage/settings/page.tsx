@@ -24,6 +24,8 @@ export default function MypageSettingsPage() {
   // /register 의 "사업자 있어요" 칸에만 있어서, 카카오·네이버로 가입한 사람은 영영
   // 비어 있었다 — 그러면 비즈로 넘어가도 합류할 상사를 못 찾는다.
   const [companyName, setCompanyName] = useState('');
+  // 등록된 상사 상호 목록. 손으로 치면 띄어쓰기 하나로 매칭이 깨지므로 고르게 한다.
+  const [shopNames, setShopNames] = useState<string[]>([]);
 
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [consentSaving, setConsentSaving] = useState(false);
@@ -50,6 +52,19 @@ export default function MypageSettingsPage() {
       .then(data => setMarketingConsent(!!data.marketingConsent))
       .catch(() => {});
   }, [status]);
+
+  /*
+    등록된 상사 목록을 받아 "소속" 칸의 후보로 쓴다.
+
+    실패해도 조용히 넘어간다 — 목록이 비면 그냥 직접 입력 칸이 된다. 여기서 에러를
+    띄우면 비즈가 잠깐 멈춘 동안 계정 설정 화면 전체가 못 쓰게 보인다.
+  */
+  useEffect(() => {
+    fetch(`${API}/biz/shop-names`)
+      .then(r => r.json())
+      .then(d => setShopNames(Array.isArray(d) ? d : []))
+      .catch(() => {});
+  }, []);
 
   // 세션엔 phone이 안 들어있어서(next-auth 콜백에 phone 미포함) 백엔드에서 직접 조회
   useEffect(() => {
@@ -211,13 +226,20 @@ export default function MypageSettingsPage() {
             <span className="text-xs font-bold text-gray-500 mb-1.5 block">소속 (상호명)</span>
             <input
               type="text"
+              list="carvior-shop-names"
               value={companyName}
               onChange={e => setCompanyName(e.target.value)}
-              placeholder="예) 애니원모터스"
+              placeholder={shopNames.length > 0 ? '상호를 입력하거나 목록에서 고르세요' : '예) 애니원모터스'}
               className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-violet-500"
             />
+            {/* 등록된 상사는 고르게, 아직 안 들어온 상사는 직접 치게 — 둘 다 막지 않는다 */}
+            <datalist id="carvior-shop-names">
+              {shopNames.map(n => <option key={n} value={n} />)}
+            </datalist>
             <span className="text-[11px] text-gray-400 mt-1 block">
-              상사에 소속돼 계시면 상호를 적어주세요. 카비어 비즈에서 소속 상사로 바로 들어가실 수 있어요.
+              {shopNames.includes(companyName.trim()) && companyName.trim()
+                ? '✓ 등록된 상사예요. 카비어 비즈에서 바로 들어가실 수 있어요.'
+                : '상사에 소속돼 계시면 상호를 적어주세요. 칸을 누르면 등록된 상사 목록이 나와요.'}
             </span>
           </label>
 
