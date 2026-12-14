@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
+import { useApiToken } from '@/lib/useApiToken';
 import { clsx } from 'clsx';
 
 // ⚠ 이게 실제 전역 헤더다(app/layout.tsx에서 렌더).
@@ -23,9 +24,51 @@ const NAV_LINKS: { label: string; href: string; badge?: string }[] = [
   { label: '스마트옥션', href: '/auction', badge: '딜러' },
 ];
 
+/** 카비어 비즈 주소 — 환경에 따라 달라서 env 로 둔다. */
+const BIZ_URL = process.env.NEXT_PUBLIC_BIZ_URL || 'https://biz.carvior.store';
+
 export default function StoreNav({ transparent }: { transparent?: boolean }) {
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [bizBusy, setBizBusy] = useState(false);
+  const { token: apiToken } = useApiToken();
+
+  /*
+    카비어 비즈로 넘어간다.
+
+    백엔드에서 90초짜리 표를 끊어 주소 뒤(#)에 실어 보낸다. 물음표(?)가 아니라 #인
+    이유: # 뒤는 서버로 안 가서 중간 프록시 접속기록·리퍼러에 표가 남지 않는다.
+
+    로그인 토큰(apiToken)을 그대로 보내지 않는다 — 그건 30일짜리라, 주소에 실으면
+    브라우저 기록에 남고 그 하나로 carvior 계정 전체가 열린다.
+
+    표를 못 받아도 그냥 보낸다. 저쪽 로그인 화면이 뜰 뿐이고, 여기서 막아 세우면
+    "눌러도 아무 일이 없다"가 된다 — 그게 제일 나쁘다.
+  */
+  const goBiz = async () => {
+    setProfileOpen(false);
+    setOpen(false);
+    if (!apiToken) {
+      window.open(BIZ_URL, '_blank', 'noopener');
+      return;
+    }
+    setBizBusy(true);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_ENDPOINT}/biz/handoff`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiToken}` },
+      });
+      const data = await res.json().catch(() => null);
+      const url = data?.token
+        ? `${BIZ_URL}/#carvior=${encodeURIComponent(data.token)}`
+        : BIZ_URL;
+      window.open(url, '_blank', 'noopener');
+    } catch {
+      window.open(BIZ_URL, '_blank', 'noopener');
+    } finally {
+      setBizBusy(false);
+    }
+  };
   // 돋보기 — 전엔 onClick이 없는 장식이라 눌러도 아무 일이 없었다.
   // 누르면 입력칸이 열리고, 넣은 말로 차종을 찾아 /cars로 보낸다.
   // (전엔 /market으로 보냈는데, 개인 직거래를 접으면서 갈 곳이 없어졌다)
@@ -118,6 +161,16 @@ export default function StoreNav({ transparent }: { transparent?: boolean }) {
                     className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
                   >
                     계정 설정
+                  </button>
+                  {/* 상사에서 일하시는 분만 쓰신다. 로그인된 채로 넘어간다 */}
+                  <div className="border-t border-gray-100 my-1" />
+                  <button
+                    onClick={goBiz}
+                    disabled={bizBusy}
+                    className="w-full text-left px-4 py-2.5 text-sm text-violet-700 hover:bg-violet-50 transition-colors disabled:opacity-50"
+                  >
+                    {bizBusy ? '여는 중…' : '카비어 비즈'}
+                    <span className="ml-1.5 text-[10px] font-bold text-violet-400">상사 전용</span>
                   </button>
                   <div className="border-t border-gray-100 my-1" />
                   <button
@@ -242,6 +295,14 @@ export default function StoreNav({ transparent }: { transparent?: boolean }) {
                 className="w-full flex items-center px-6 py-4 text-sm font-semibold text-gray-600 hover:text-gray-900 hover:bg-gray-50 border-b border-gray-100 transition-colors"
               >
                 계정 설정
+              </button>
+              <button
+                onClick={goBiz}
+                disabled={bizBusy}
+                className="w-full flex items-center px-6 py-4 text-sm font-semibold text-violet-700 hover:bg-violet-50 border-b border-gray-100 transition-colors disabled:opacity-50"
+              >
+                {bizBusy ? '여는 중…' : '카비어 비즈'}
+                <span className="ml-1.5 text-[10px] font-bold text-violet-400">상사 전용</span>
               </button>
               <button
                 onClick={() => signOut({ callbackUrl: '/' })}
