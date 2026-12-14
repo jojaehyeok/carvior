@@ -20,6 +20,11 @@ export default function MypageSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  // 소속 상호명 — 카비어 비즈(상사 통합관리)가 이 이름으로 상사를 가린다.
+  // /register 의 "사업자 있어요" 칸에만 있어서, 카카오·네이버로 가입한 사람은 영영
+  // 비어 있었다 — 그러면 비즈로 넘어가도 합류할 상사를 못 찾는다.
+  const [companyName, setCompanyName] = useState('');
+
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [consentSaving, setConsentSaving] = useState(false);
 
@@ -51,7 +56,10 @@ export default function MypageSettingsPage() {
     if (status !== 'authenticated' || !user?.email) return;
     fetch(`${API}/users/by-email?email=${encodeURIComponent(user.email)}`)
       .then(r => r.json())
-      .then(data => setPhone(data?.phone ?? ''))
+      .then(data => {
+        setPhone(data?.phone ?? '');
+        setCompanyName(data?.companyName ?? '');
+      })
       .catch(() => {});
   }, [status, user?.email]);
 
@@ -98,7 +106,7 @@ export default function MypageSettingsPage() {
       const res = await fetch(`${API}/users/${user.id}/admin-info`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, phone, profileImage: image }),
+        body: JSON.stringify({ name, phone, companyName, profileImage: image }),
       });
       if (!res.ok) throw new Error();
       await update({ name, image });
@@ -197,6 +205,20 @@ export default function MypageSettingsPage() {
               className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-violet-500"
             />
             <span className="text-[11px] text-gray-400 mt-1 block">검차 신청 내역 확인 등에 사용돼요.</span>
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-bold text-gray-500 mb-1.5 block">소속 (상호명)</span>
+            <input
+              type="text"
+              value={companyName}
+              onChange={e => setCompanyName(e.target.value)}
+              placeholder="예) 애니원모터스"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-violet-500"
+            />
+            <span className="text-[11px] text-gray-400 mt-1 block">
+              상사에 소속돼 계시면 상호를 적어주세요. 카비어 비즈에서 소속 상사로 바로 들어가실 수 있어요.
+            </span>
           </label>
 
           <button
