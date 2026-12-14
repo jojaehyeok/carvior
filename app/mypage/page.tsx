@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import LinkPhoneModal from '@/components/LinkPhoneModal';
 import { useApiToken } from '@/lib/useApiToken';
+import { useBizHandoff } from '@/lib/useBizHandoff';
 import SaleStageTimeline from '@/components/SaleStageTimeline';
 import { detectBrand, brandLogoSlug, slugFromBrandLabel } from '@/lib/carBrand';
 
@@ -136,6 +137,8 @@ export default function MypagePage() {
   // 번호를 새로 연결하면 이 값을 올려서 검차 목록을 다시 불러온다
   const [reloadKey, setReloadKey] = useState(0);
   const { token: apiToken } = useApiToken();
+  // 카비어 비즈(상사 통합관리)로 로그인된 채 넘어간다 — 헤더 드롭다운과 같은 구현.
+  const { goBiz, bizBusy } = useBizHandoff();
 
   const user = session?.user as any;
 
@@ -574,6 +577,21 @@ export default function MypagePage() {
               🔑 파트너패널
             </Link>
           )}
+
+          {/*
+            카비어 비즈 — 상사 통합관리. 지금 쓰는 계정 그대로 넘어가므로 저쪽에서
+            다시 로그인하지 않는다(소속이 등록된 상사와 맞으면 바로 합류한다).
+            헤더 드롭다운에도 같은 버튼이 있지만, 드롭다운은 열어 봐야 보여서
+            마이페이지에도 둔다 — 상사 쓰는 사람은 여기부터 온다.
+          */}
+          <button
+            type="button"
+            onClick={() => void goBiz()}
+            disabled={bizBusy}
+            className="flex-1 flex items-center justify-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2.5 hover:bg-indigo-100 transition-colors disabled:opacity-60"
+          >
+            🏢 {bizBusy ? '여는 중…' : '카비어 비즈'}
+          </button>
         </div>
       </div>
 
