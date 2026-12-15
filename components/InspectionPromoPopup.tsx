@@ -74,9 +74,13 @@ export default function InspectionPromoPopup() {
           {/*
             선착순 마감 뒤 가격.
 
-            조합임원 특가는 차종을 안 가린다 — 수입차도 99,000원이라 일반가(132,000원)
-            대비 33,000원이 빠진다. 국산차는 일반가와 같으므로 "수입차도 동일"을 반드시
-            같이 적는다. 그 한 줄이 없으면 조합임원 입장에서 혜택이 없어 보인다.
+            조합임원 특가는 차종을 안 가린다 — 차급·수입 여부와 무관하게 99,000원이다.
+            그래서 "수입차도 동일"을 반드시 같이 적는다. 그 한 줄이 없으면 조합임원
+            입장에서 혜택이 없어 보인다.
+
+            ⚠ 여기에 일반 요금을 숫자로 적지 않는다. 전에 "국산 99,000 · 수입 132,000"을
+              박아 뒀다가 lib/inspectionPricing.ts 의 표가 바뀐 뒤에도 그대로 남아,
+              고객이 99,000원을 보고 들어와 신청 화면에서 100,000원을 보는 상태였다.
           */}
           <div className="rounded-xl border-2 border-violet-200 bg-gradient-to-b from-violet-50 to-white px-3 py-3 mb-3">
             <p className="text-center text-[11px] font-black text-violet-600 mb-2">선착순 마감 후 검차비</p>
@@ -88,7 +92,7 @@ export default function InspectionPromoPopup() {
             </div>
 
             <p className="text-center text-[10px] text-gray-400 leading-relaxed">
-              일반 국산 99,000원 · 수입 132,000원
+              일반 요금은 차급·수입 여부에 따라 다릅니다 · 신청 화면에서 확인
             </p>
           </div>
 

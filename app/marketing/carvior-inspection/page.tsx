@@ -18,7 +18,7 @@ const CHECK_ITEMS = [
 ];
 
 const STEPS = [
-    { num: '01', title: '평가 신청 & 결제', desc: '차량 정보와 방문 일정을 입력하고 간편 결제 (99,000원)', icon: '💳' },
+    { num: '01', title: '평가 신청 & 결제', desc: '차량 정보와 방문 일정을 입력하고 간편 결제', icon: '💳' },
     { num: '02', title: '진단 평가사 방문', desc: '카비어 진단 평가사가 직접 찾아가 100+ 항목을 꼼꼼히 평가합니다', icon: '🔍' },
     { num: '03', title: '공식 평가 리포트 발행', desc: '객관적 데이터 기반의 차량 가치 리포트를 즉시 발행합니다', icon: '📄' },
     { num: '04', title: '딜러 매칭 & 최고가 제시', desc: '검증된 딜러 네트워크에서 리포트를 보고 경쟁적으로 최고가를 제시합니다', icon: '🤝' },
@@ -178,7 +178,7 @@ export default function CarviorInspectionPage() {
                         href="/inspection"
                         className="inline-block px-10 py-4 text-base font-extrabold transition-all bg-white shadow-xl text-zinc-900 rounded-2xl active:scale-95"
                     >
-                        99,000원으로 시작하기 →
+                        요금 확인하고 신청하기 →
                     </Link>
                 </div>
             </section>
