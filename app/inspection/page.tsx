@@ -142,36 +142,20 @@ function InspectionInner() {
   /*
     조합임원 여부.
 
-    체크하면 차급과 무관하게 조합임원 특가가 되고, 선착순 자리가 남아 있으면 0원이 된다.
-    증빙을 받지 않는다 — 조합원 명부가 없어 서버도 확인할 방법이 없기 때문이다.
-    실제 확인은 접수 뒤 사람이 한다.
+    체크하면 차급과 무관하게 조합임원 특가가 된다. 증빙을 받지 않는다 — 조합원
+    명부가 없어 서버도 확인할 방법이 없기 때문이다. 실제 확인은 접수 뒤 사람이 한다.
+
+    ⚠ 선착순 무료는 여기에 두지 않는다 (2026-12-15 유저 결정). 자리가 다섯뿐이라
+      딜러 출장검차(/dealer-inspection)로 몰아 준다 — 조합원은 전부 딜러다.
   */
   const [unionMember, setUnionMember] = useState(false);
-  // 남은 자리는 서버가 센다. 화면에 숫자를 따로 적어 두면 둘이 어긋난다.
-  const [unionFree, setUnionFree] = useState<{ remaining: number; limit: number } | null>(null);
-
-  useEffect(() => {
-    fetch(`${API}/external/request/union-free-count`)
-      .then(r => r.json())
-      .then(d => setUnionFree({ remaining: Number(d?.remaining) || 0, limit: Number(d?.limit) || 0 }))
-      .catch(() => {});
-  }, []);
-
-  /* 선착순 자리가 남아 있고 조합임원이면 무료다. */
-  const unionFreeNow = unionMember && !!unionFree && unionFree.remaining > 0;
 
   const basePrice = carClass ? priceFor(origin, carClass) : null;
   // EV_SURCHARGE가 0인 동안은 전기차를 골라도 금액이 그대로다(의도된 동작).
   const listPrice = basePrice == null ? null : basePrice + (isEv ? EV_SURCHARGE : 0);
-  /*
-    실제 청구액.
-
-    순서가 중요하다 — 무료가 특가를 이긴다. 반대로 두면 선착순에 든 분이 99,000원을
-    내게 된다.
-  */
+  /* 실제 청구액 — 조합임원이면 차급을 보지 않고 정액이다. */
   const amount = listPrice == null
     ? null
-    : unionFreeNow ? 0
     : unionMember ? UNION_MEMBER_PRICE
     : listPrice;
   const typeInfo = INSPECTION_TYPES.find(t => t.key === type)!;
@@ -224,7 +208,7 @@ function InspectionInner() {
           additionalMemo: [
             unconfirmed ? `[일정 미확정] ${unconfirmedReason} — 담당자 일정 조율 필요` : null,
             `[검차 종류] ${typeInfo.label}`,
-            unionMember ? (unionFreeNow ? '[조합임원] 선착순 무료 대상 — 확인 필요' : '[조합임원] 특가 99,000원 — 확인 필요') : null,
+            unionMember ? '[조합임원] 특가 99,000원 — 확인 필요' : null,
             `[차급] ${origin === 'DOMESTIC' ? '국산' : '수입'} · ${classesFor(origin).find(c => c.key === carClass)?.label}`,
             // 평가사가 현장에 뭘 들고 갈지 달라진다 — 메모 맨 앞쪽에 보이게 둔다.
             isEv ? '[전기차] 전기차 점검 준비 필요' : null,
@@ -629,12 +613,7 @@ function InspectionInner() {
             </span>
           </div>
 
-          {/*
-            조합임원 — 선착순 자리가 남았으면 무료, 아니면 차급 무관 특가.
-
-            자리 수는 서버가 세서 내려준다. 여기 숫자를 적어 두면 다 찬 뒤에도
-            "남았다"고 말하게 되는데, 그건 거짓말이 된다.
-          */}
+          {/* 조합임원 — 차급 무관 특가. 선착순 무료는 딜러 출장검차에만 있다. */}
           <label className="flex items-start gap-2.5 mb-3 rounded-xl border-2 border-amber-200 bg-amber-50 px-4 py-3 cursor-pointer">
             <input
               type="checkbox"
@@ -645,11 +624,7 @@ function InspectionInner() {
             <span className="min-w-0">
               <span className="block text-sm font-black text-amber-900">조합임원입니다</span>
               <span className="block text-[11px] text-amber-700 mt-0.5 leading-relaxed">
-                {unionFree == null
-                  ? '차급과 관계없이 특가로 이용하실 수 있어요.'
-                  : unionFree.remaining > 0
-                    ? `선착순 ${unionFree.limit}분 무료 — ${unionFree.remaining}자리 남았어요.`
-                    : `선착순 무료는 마감됐어요. 차급 무관 ${won(UNION_MEMBER_PRICE)} 특가로 이용하실 수 있어요.`}
+                차급과 관계없이 {won(UNION_MEMBER_PRICE)} 특가로 이용하실 수 있어요.
                 <br />접수 후 조합임원 여부를 확인드립니다.
               </span>
             </span>
