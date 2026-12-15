@@ -105,7 +105,7 @@ export default function InspectionPromoPopup() {
                 🤝 딜러님은 전용가로 받으실 수 있어요
               </p>
               <p className="text-[11px] text-emerald-600 mt-0.5">
-                국산 88,000원 · 수입 110,000원 — 자세히 보기 →
+                일반 요금보다 저렴하게 — 자세히 보기 →
               </p>
             </Link>
           )}

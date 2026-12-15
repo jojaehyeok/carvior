@@ -13,7 +13,11 @@ const FEATURES = [
   { icon: '🚗', title: '고객 요청 차량 / 매입 전 차량 확인', desc: '매입을 결정하기 전, 원하는 차량만 골라 확인할 수 있어요.' },
 ];
 
-// 딜러 전용가(88,000/110,000원)를 노출하는 페이지라 일반 고객은 못 보게 승인된 딜러 계정만 통과
+// 딜러 전용 안내 페이지라 일반 고객은 못 보게 승인된 딜러 계정만 통과한다.
+//
+// ⚠ 여기에 금액을 적지 않는다. 전에 88,000/110,000 을 박아 뒀다가 단가가 바뀐 뒤에도
+//   그대로 남아 틀린 값을 보여줬다. 실제 금액은 신청 화면(app/dealer-inspection)의
+//   CAR_PRICING 한 곳에만 두고, 차종·거리·톤수까지 계산된 값을 거기서 보여준다.
 function DealerInspectionContent() {
   return (
     <div className="min-h-screen bg-white">
@@ -69,18 +73,19 @@ function DealerInspectionContent() {
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 flex flex-col md:flex-row items-center gap-8">
             <div className="flex-1 w-full">
               <p className="text-xs font-black text-violet-600 mb-4">딜러 파트너 전용가</p>
-              <div className="flex items-center gap-6">
-                <div>
-                  <span className="inline-block text-[11px] font-black bg-gray-900 text-white px-2.5 py-1 rounded-full mb-2">국산</span>
-                  <p className="text-3xl font-black text-gray-900">88,000<span className="text-base font-bold ml-1">원</span></p>
-                </div>
-                <div className="w-px h-12 bg-gray-200" />
-                <div>
-                  <span className="inline-block text-[11px] font-black bg-gray-900 text-white px-2.5 py-1 rounded-full mb-2">수입</span>
-                  <p className="text-3xl font-black text-gray-900">110,000<span className="text-base font-bold ml-1">원</span></p>
-                </div>
-              </div>
-              <p className="text-xs text-gray-400 mt-3">VAT 포함</p>
+              <p className="text-2xl font-black text-gray-900 leading-snug">
+                일반 요금보다<br />저렴하게 이용하세요
+              </p>
+              <p className="text-sm text-gray-400 mt-3 leading-relaxed">
+                차종·지역·톤수에 따라 금액이 달라집니다.<br />
+                신청 화면에서 바로 확인하실 수 있어요.
+              </p>
+              <a
+                href="/dealer-inspection"
+                className="inline-block mt-4 bg-violet-600 hover:bg-violet-500 text-white font-black px-6 py-3 rounded-xl text-sm transition-colors"
+              >
+                요금 확인하고 신청하기 →
+              </a>
             </div>
             <div className="flex-1 w-full border-t md:border-t-0 md:border-l border-gray-100 pt-6 md:pt-0 md:pl-8">
               <div className="flex items-start gap-2.5 mb-2">

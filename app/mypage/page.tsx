@@ -548,7 +548,8 @@ export default function MypagePage() {
               <span className="text-2xl shrink-0">🤝</span>
               <div className="min-w-0">
                 <p className="text-white font-black text-sm">제휴 검차 서비스, 딜러 전용가로 받아보세요</p>
-                <p className="text-violet-200 text-xs mt-0.5">국산 88,000원 · 수입 110,000원 (VAT 포함)</p>
+                {/* 금액은 적지 않는다 — 단가가 바뀌면 여기만 옛날 값으로 남는다 */}
+                <p className="text-violet-200 text-xs mt-0.5">딜러 전용가로 이용하실 수 있어요</p>
               </div>
             </div>
             <span className="text-white text-xs font-bold shrink-0">자세히 보기 →</span>
