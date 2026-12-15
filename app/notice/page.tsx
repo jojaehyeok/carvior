@@ -63,6 +63,13 @@ export default function NoticePage() {
             <p className="text-xs text-gray-400">
               일반 요금은 차급에 따라 달라집니다. 신청 화면에서 차량을 고르시면 금액이 바로 표시됩니다.
             </p>
+            {/* 할증은 공지에도 적어 둔다. 신청 화면에서만 알려 주면 "공지엔 99,000원이라더니"가 된다. */}
+            <p className="text-xs text-gray-400">
+              검차비는 차급과 관계없이 같지만,{" "}
+              <strong className="font-bold text-gray-500">거리 할증은 그대로 붙습니다</strong>
+              {" "}(평가사 기준 왕복 직선거리 50km 이상 +20,000원 / 100km 이상 +40,000원).
+              선착순 무료 건에는 할증도 받지 않습니다.
+            </p>
             <p>
               신청하실 때 <strong className="font-bold text-gray-900">&quot;조합임원입니다&quot;</strong>에 체크해 주세요.
               남은 자리는 신청 화면에서 실시간으로 확인하실 수 있고, 접수 후 조합임원 여부를 확인드립니다.

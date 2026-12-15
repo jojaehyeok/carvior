@@ -178,15 +178,20 @@ export default function DealerInspectionPage() {
   const supply = base + surcharge;
   const vat = Math.round(supply * 0.1);
   /*
-    조합임원이면 거리 할증도 부가세도 더하지 않는다.
+    조합임원 금액 — 검차비만 특가로 깎고 **거리 할증은 그대로 받는다**(2026-12-15 결정).
 
-    공지와 팝업이 "차급 무관 99,000원"이라고 적혀 나갔고 /inspection 도 이 값을 그대로
-    청구액으로 쓴다. 여기서만 할증·부가세를 얹으면 99,000원 보고 들어와 108,900원을
-    입금하게 된다 — 같은 약속을 두 화면이 다르게 지키면 안 된다.
+    공지의 "차급 무관 99,000원"은 차급 얘기지 거리 얘기가 아니다. 먼 매물은 평가사가
+    실제로 그 거리를 가야 해서, 할증까지 깎으면 멀수록 손해가 나는 구조가 된다.
+    그래서 화면에도 할증 줄을 따로 보여준다 — 총액만 보여주면 99,000원이 아닌 이유를
+    알 수 없어 전화가 온다.
 
-    ⚠ 먼 거리 건은 그만큼 우리가 덜 받는다. 할증을 따로 받기로 정하면 이 줄만 고치면 된다.
+    부가세는 더하지 않는다. 99,000원은 공지에 떨어진 값 그대로(VAT 포함)로 두고,
+    할증도 안내문에 적힌 숫자(+20,000 / +40,000) 그대로 받는다.
+
+    선착순 무료 건은 0원 그대로다 — 다섯 분뿐인 판촉인데 "무료"라고 해 놓고 할증을
+    받으면 그게 더 큰 문제가 된다.
   */
-  const total = unionFreeNow ? 0 : unionMember ? UNION_MEMBER_PRICE : supply + vat;
+  const total = unionFreeNow ? 0 : unionMember ? UNION_MEMBER_PRICE + surcharge : supply + vat;
 
   const submit = async () => {
     if (!form.dealerName.trim()) return alert('상호(또는 성함)를 입력해주세요.');
@@ -436,7 +441,10 @@ export default function DealerInspectionPage() {
                         ? `선착순 ${UNION_FREE_LIMIT}분 무료 — 지금 ${unionFree.remaining}자리 남았습니다`
                         : `선착순 ${UNION_FREE_LIMIT}분 무료는 마감됐습니다. 차급 무관 ${UNION_MEMBER_PRICE.toLocaleString()}원으로 접수됩니다`}
                   </span>
+                  {/* 할증이 붙는다는 걸 체크하기 전에 알려 준다 — 금액 표에서 처음 보면
+                      "99,000원이라더니" 가 된다. */}
                   <span className="block text-[11px] text-slate-400 mt-1">
+                    거리 할증(50km↑ +20,000원 / 100km↑ +40,000원)은 그대로 붙습니다.
                     접수 후 임원 여부를 확인한 뒤 배정됩니다.
                   </span>
                 </span>
@@ -636,8 +644,23 @@ export default function DealerInspectionPage() {
                     label={unionFreeNow ? '조합임원 선착순 무료' : '조합임원 특가 (차급 무관)'}
                     value={unionFreeNow ? '0원' : won(UNION_MEMBER_PRICE)}
                   />
+                  {/* 무료 건에는 할증도 안 받으므로 줄 자체를 안 그린다 — 0원 옆에
+                      할증이 적혀 있으면 결국 돈을 내야 하는 걸로 읽힌다. */}
+                  {!unionFreeNow && (
+                    <Row
+                      label="거리 할증"
+                      value={
+                        estimating ? '계산 중…'
+                        : estimate?.roundTripKm != null ? `${won(surcharge)} (왕복 약 ${estimate.roundTripKm}km)`
+                        : form.address ? '0원'
+                        : '주소 입력 후 계산'
+                      }
+                    />
+                  )}
                   <p className="text-[11px] text-slate-400 leading-relaxed">
-                    거리 할증과 부가세를 따로 받지 않습니다. 임원 확인 후 배정됩니다.
+                    {unionFreeNow
+                      ? '입금하실 금액이 없습니다. 임원 확인 후 배정됩니다.'
+                      : '검차비는 차급과 관계없이 같고, 거리 할증만 따로 붙습니다. 부가세는 포함된 금액입니다.'}
                   </p>
                 </div>
               ) : (
