@@ -120,7 +120,7 @@ export default function InspectionPromoPopup() {
 
         <div>
           <Link
-            href="/inspection"
+            href="/dealer-inspection"
             onClick={() => setVisible(false)}
             className="block w-full bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black py-3.5 rounded-xl text-sm text-center transition-colors mb-2 shadow-lg shadow-violet-200"
           >

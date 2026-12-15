@@ -67,12 +67,23 @@ export default function NoticePage() {
               신청하실 때 <strong className="font-bold text-gray-900">&quot;조합임원입니다&quot;</strong>에 체크해 주세요.
               남은 자리는 신청 화면에서 실시간으로 확인하실 수 있고, 접수 후 조합임원 여부를 확인드립니다.
             </p>
+            {/*
+              조합임원은 /dealer-inspection 으로 보낸다.
+
+              조합은 전부 딜러다. /inspection 은 구매동행 — 리포트가 차주에게 가고
+              차급별로 금액이 갈리는 상품이라, 매물 보러 보내는 딜러에게는 맞지 않는다.
+              딜러 전용 출장검차는 리포트가 딜러에게 온다.
+            */}
             <a
-              href="/inspection"
+              href="/dealer-inspection"
               className="inline-block bg-amber-500 hover:bg-amber-400 text-white font-black px-6 py-3 rounded-xl text-sm transition-colors"
             >
               검차 신청하기 →
             </a>
+            <p className="text-xs text-gray-400">
+              구매하실 차를 같이 보러 가는 <a href="/inspection" className="font-bold text-gray-500 underline">구매동행</a>을
+              찾으셨다면 이쪽입니다.
+            </p>
           </div>
         </article>
 

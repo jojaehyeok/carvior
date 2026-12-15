@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { BANK_INFO } from '@/lib/bank';
 import { getCurrentAddress } from '@/lib/currentLocation';
 import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
+import { UNION_FREE_LIMIT, UNION_MEMBER_PRICE } from '@/lib/inspectionPricing';
 
 const API = 'https://carvior.store/api/v1';
 
@@ -63,6 +64,14 @@ const won = (n: number) => `${n.toLocaleString()}원`;
 
 export default function DealerInspectionPage() {
   const [carOrigin, setCarOrigin] = useState<CarOrigin>('DOMESTIC');
+  /*
+    조합임원 혜택 — 선착순 무료 + 차급 무관 특가.
+
+    조합은 전부 딜러라 조합임원이 들어올 자리는 구매동행(/inspection)이 아니라 여기다.
+    /inspection 에도 같은 칸이 있지만 그쪽은 리포트가 차주에게 가는 상품이다.
+  */
+  const [unionMember, setUnionMember] = useState(false);
+  const [unionFree, setUnionFree] = useState<{ remaining: number } | null>(null);
   const [form, setForm] = useState({
     dealerName: '',
     contact: '',
@@ -149,11 +158,35 @@ export default function DealerInspectionPage() {
     }).open();
   };
 
+  // 남은 무료 자리 — 로그인 전에도 읽히는 공개 엔드포인트다.
+  useEffect(() => {
+    let alive = true;
+    fetch(`${API}/external/request/union-free-count`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => alive && setUnionFree(d && typeof d.remaining === 'number' ? d : null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  /** 지금 누르면 무료인지 — 체크를 켰고 자리가 남아 있을 때만. */
+  const unionFreeNow = unionMember && !!unionFree && unionFree.remaining > 0;
+
   const base = CAR_PRICING[carOrigin].base;
   const surcharge = estimate?.surcharge ?? 0;
   const supply = base + surcharge;
   const vat = Math.round(supply * 0.1);
-  const total = supply + vat;
+  /*
+    조합임원이면 거리 할증도 부가세도 더하지 않는다.
+
+    공지와 팝업이 "차급 무관 99,000원"이라고 적혀 나갔고 /inspection 도 이 값을 그대로
+    청구액으로 쓴다. 여기서만 할증·부가세를 얹으면 99,000원 보고 들어와 108,900원을
+    입금하게 된다 — 같은 약속을 두 화면이 다르게 지키면 안 된다.
+
+    ⚠ 먼 거리 건은 그만큼 우리가 덜 받는다. 할증을 따로 받기로 정하면 이 줄만 고치면 된다.
+  */
+  const total = unionFreeNow ? 0 : unionMember ? UNION_MEMBER_PRICE : supply + vat;
 
   const submit = async () => {
     if (!form.dealerName.trim()) return alert('상호(또는 성함)를 입력해주세요.');
@@ -180,9 +213,15 @@ export default function DealerInspectionPage() {
           paymentMethod: 'BANK_TRANSFER',
           carOrigin,
           amount: total,
+          unionMember,
           listingUrl: form.listingUrl.trim() || '',
           additionalMemo: [
             `[차량 구분] ${CAR_PRICING[carOrigin].label}${CAR_PRICING[carOrigin].sub ? ` (${CAR_PRICING[carOrigin].sub})` : ''}`,
+            unionMember
+              ? unionFreeNow
+                ? '[조합임원] 선착순 무료 대상 — 확인 필요'
+                : `[조합임원] 특가 ${UNION_MEMBER_PRICE.toLocaleString()}원 — 확인 필요`
+              : null,
             form.memo.trim(),
             estimate?.roundTripKm != null ? `[출장비] 왕복 약 ${estimate.roundTripKm}km · 할증 ${won(surcharge)}` : null,
           ].filter(Boolean).join('\n'),
@@ -207,11 +246,20 @@ export default function DealerInspectionPage() {
         <div className="bg-white rounded-2xl border border-slate-200 p-8 max-w-md w-full text-center">
           <div className="w-14 h-14 bg-violet-50 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">🏦</div>
           <h1 className="text-xl font-black text-slate-900 mb-1.5">신청이 접수되었습니다</h1>
-          <p className="text-sm text-slate-500 leading-relaxed mb-6">
-            아래 계좌로 <strong className="text-slate-800">{won(done.amount)}</strong>을 입금해주세요.<br />
-            입금이 확인되면 평가사가 배정되고 담당자가 연락드립니다.
-          </p>
-          <div className="bg-slate-50 rounded-xl p-4 text-left space-y-2 mb-6">
+          {/* 0원 건(조합임원 선착순 무료)에 입금 안내를 보여주면 안 된다 —
+              보낼 돈이 없는데 계좌가 떠 있으면 무엇을 해야 하는지 알 수 없다. */}
+          {done.amount === 0 ? (
+            <p className="text-sm text-slate-500 leading-relaxed mb-6">
+              <strong className="text-slate-800">입금하실 금액은 없습니다.</strong><br />
+              조합임원 확인 후 평가사가 배정되고 담당자가 연락드립니다.
+            </p>
+          ) : (
+            <p className="text-sm text-slate-500 leading-relaxed mb-6">
+              아래 계좌로 <strong className="text-slate-800">{won(done.amount)}</strong>을 입금해주세요.<br />
+              입금이 확인되면 평가사가 배정되고 담당자가 연락드립니다.
+            </p>
+          )}
+          <div className={`bg-slate-50 rounded-xl p-4 text-left space-y-2 mb-6 ${done.amount === 0 ? 'hidden' : ''}`}>
             {[['은행', BANK_INFO.bank], ['계좌번호', BANK_INFO.number], ['예금주', BANK_INFO.holder]].map(([l, v]) => (
               <div key={l} className="flex justify-between text-sm">
                 <span className="text-slate-400">{l}</span>
@@ -223,9 +271,11 @@ export default function DealerInspectionPage() {
               <span className="font-black text-violet-600">{won(done.amount)}</span>
             </div>
           </div>
-          <p className="text-[11px] text-slate-400 leading-relaxed mb-5">
-            입금자명은 신청하신 상호로 보내주시면 확인이 빠릅니다.
-          </p>
+          {done.amount > 0 && (
+            <p className="text-[11px] text-slate-400 leading-relaxed mb-5">
+              입금자명은 신청하신 상호로 보내주시면 확인이 빠릅니다.
+            </p>
+          )}
 
           {/* 비회원 접수라 지금은 문자로만 받으시게 된다. bookings엔 userId가 없어서
               "접수한 번호 = 가입한 번호"일 때만 마이페이지에 붙는다 — 그 조건을 알려준다. */}
@@ -363,8 +413,38 @@ export default function DealerInspectionPage() {
           </div>
 
           <div className="p-6 space-y-7">
-            {/* 차종 */}
-            <div>
+            {/*
+              조합임원 — 차량 구분보다 위에 둔다.
+
+              켜는 순간 금액 계산이 통째로 바뀌어서(차급·할증·부가세를 다 안 본다),
+              차종을 고르고 금액을 확인한 뒤에 나오면 고른 게 무의미해진다.
+            */}
+            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={unionMember}
+                  onChange={e => setUnionMember(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-amber-500 shrink-0"
+                />
+                <span className="text-sm">
+                  <span className="font-black text-amber-800">조합임원입니다</span>
+                  <span className="block text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                    {unionFree == null
+                      ? `차급과 관계없이 ${UNION_MEMBER_PRICE.toLocaleString()}원`
+                      : unionFree.remaining > 0
+                        ? `선착순 ${UNION_FREE_LIMIT}분 무료 — 지금 ${unionFree.remaining}자리 남았습니다`
+                        : `선착순 ${UNION_FREE_LIMIT}분 무료는 마감됐습니다. 차급 무관 ${UNION_MEMBER_PRICE.toLocaleString()}원으로 접수됩니다`}
+                  </span>
+                  <span className="block text-[11px] text-slate-400 mt-1">
+                    접수 후 임원 여부를 확인한 뒤 배정됩니다.
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            {/* 차종 — 조합임원은 차급으로 금액이 갈리지 않아 고를 필요가 없다 */}
+            <div className={unionMember ? 'hidden' : ''}>
               <label className="block text-xs font-black text-slate-500 mb-2">차량 구분</label>
               <div className="grid grid-cols-2 gap-2">
                 {(Object.keys(CAR_PRICING) as CarOrigin[]).map(key => (
@@ -550,21 +630,35 @@ export default function DealerInspectionPage() {
 
             {/* 금액 */}
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-5">
-              <div className="space-y-1.5 text-sm">
-                <Row label={`검차비 (${CAR_PRICING[carOrigin].label})`} value={won(base)} />
-                <Row
-                  label="거리 할증"
-                  value={
-                    estimating ? '계산 중…'
-                    : estimate?.roundTripKm != null ? `${won(surcharge)} (왕복 약 ${estimate.roundTripKm}km)`
-                    : form.address ? '0원'
-                    : '주소 입력 후 계산'
-                  }
-                />
-                <Row label="부가세 (10%)" value={won(vat)} />
-              </div>
+              {unionMember ? (
+                <div className="space-y-1.5 text-sm">
+                  <Row
+                    label={unionFreeNow ? '조합임원 선착순 무료' : '조합임원 특가 (차급 무관)'}
+                    value={unionFreeNow ? '0원' : won(UNION_MEMBER_PRICE)}
+                  />
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    거리 할증과 부가세를 따로 받지 않습니다. 임원 확인 후 배정됩니다.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5 text-sm">
+                  <Row label={`검차비 (${CAR_PRICING[carOrigin].label})`} value={won(base)} />
+                  <Row
+                    label="거리 할증"
+                    value={
+                      estimating ? '계산 중…'
+                      : estimate?.roundTripKm != null ? `${won(surcharge)} (왕복 약 ${estimate.roundTripKm}km)`
+                      : form.address ? '0원'
+                      : '주소 입력 후 계산'
+                    }
+                  />
+                  <Row label="부가세 (10%)" value={won(vat)} />
+                </div>
+              )}
               <div className="border-t border-slate-200 mt-3 pt-3 flex items-center justify-between">
-                <span className="text-sm font-black text-slate-700">총 입금액</span>
+                <span className="text-sm font-black text-slate-700">
+                  {total === 0 ? '입금 없이 접수' : '총 입금액'}
+                </span>
                 <span className="text-xl font-black text-violet-600">{won(total)}</span>
               </div>
               {estimate?.km == null && form.address && !estimating && (
