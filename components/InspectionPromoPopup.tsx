@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
 import Link from 'next/link';
+import { isApprovedDealer } from '@/lib/dealerAccess';
 
 const FEATURES = [
   { icon: '📋', label: '100+ 항목 점검' },
@@ -12,6 +14,8 @@ const FEATURES = [
 
 export default function InspectionPromoPopup() {
   const [visible, setVisible] = useState(false);
+  const { data: session } = useSession();
+  const isDealer = isApprovedDealer(session ?? null);
 
   useEffect(() => {
     const stored = localStorage.getItem('inspection_popup_dismissed_at');
@@ -38,6 +42,22 @@ export default function InspectionPromoPopup() {
         </div>
       </div>
 
+      {/*
+        선착순 띠 — 지금 들어온 사람이 제일 먼저 봐야 할 한 줄이라 맨 위에 둔다.
+
+        ⚠ 남은 자리 숫자는 일부러 안 띄운다. 센다고 해 놓고 못 세면(신청 쪽에 조합임원
+        표시가 없다) "3자리 남음"이 영영 3자리로 멈춰 있게 되는데, 그건 거짓말이 된다.
+        정확히 셀 수 있게 되면 그때 숫자를 붙인다.
+      */}
+      <div className="bg-amber-50 border-b-2 border-amber-200 px-4 py-3">
+        <p className="text-center text-[13px] font-black text-amber-900 leading-tight">
+          🎉 조합임원 선착순 <span className="text-amber-600">5분</span> — 검차 1회 <span className="text-amber-600">무료</span>
+        </p>
+        <p className="text-center text-[11px] text-amber-700 mt-1">
+          신청하실 때 조합임원이라고 적어주세요
+        </p>
+      </div>
+
       {/* 내용 */}
       <div className="px-5 py-4 flex-1 flex flex-col justify-between">
         <div>
@@ -51,9 +71,9 @@ export default function InspectionPromoPopup() {
             ))}
           </div>
 
-          {/* 프로모션 가격 */}
-          <div className="rounded-xl border-2 border-violet-200 bg-gradient-to-b from-violet-50 to-white px-3 py-3 mb-4">
-            <p className="text-center text-[11px] font-black text-violet-600 mb-2">🎉 지금이 기회! 프로모션 가격</p>
+          {/* 선착순 마감 뒤 가격 */}
+          <div className="rounded-xl border-2 border-violet-200 bg-gradient-to-b from-violet-50 to-white px-3 py-3 mb-3">
+            <p className="text-center text-[11px] font-black text-violet-600 mb-2">선착순 마감 후 검차비</p>
             <div className="flex items-stretch gap-2">
               <div className="flex-1 text-center">
                 <span className="inline-block text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full mb-1">국산차</span>
@@ -68,6 +88,27 @@ export default function InspectionPromoPopup() {
               </div>
             </div>
           </div>
+
+          {/*
+            딜러 전용가 안내 — 승인된 딜러 계정에만 보인다.
+
+            ⚠ 일반 고객에게 보이면 안 된다. 딜러가가 더 싸다는 걸 알면 "왜 나는 비싸냐"가
+            되고, 그 질문에 답할 방법이 없다. 그래서 메뉴에서도 빼 둔 페이지다.
+          */}
+          {isDealer && (
+            <Link
+              href="/marketing/dealer-inspection"
+              onClick={() => setVisible(false)}
+              className="block rounded-xl border-2 border-emerald-200 bg-emerald-50 px-3 py-2.5 mb-4 hover:bg-emerald-100 transition-colors"
+            >
+              <p className="text-[11px] font-black text-emerald-800 leading-tight">
+                🤝 딜러님은 전용가로 받으실 수 있어요
+              </p>
+              <p className="text-[11px] text-emerald-600 mt-0.5">
+                국산 88,000원 · 수입 110,000원 — 자세히 보기 →
+              </p>
+            </Link>
+          )}
         </div>
 
         <div>

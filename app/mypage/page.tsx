@@ -555,43 +555,57 @@ export default function MypagePage() {
           </Link>
         )}
 
-        {/* 파트너패널 — 보조 기능이라 큰 배너 대신 작은 버튼으로 */}
-        <div className="flex gap-2 mt-3">
-          {partnerAppStatus === 'approved' ? (
-            <a
-              href="https://carvior.store/admin/login"
-              target="_blank" rel="noreferrer"
-              className="flex-1 flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 hover:bg-emerald-100 transition-colors"
-            >
-              🔑 파트너패널 바로가기
-            </a>
-          ) : partnerAppStatus === 'pending' ? (
-            <div className="flex-1 flex items-center justify-center gap-1.5 text-xs font-bold text-gray-400 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5">
-              🔑 파트너패널 신청완료
-            </div>
-          ) : (
-            <Link
-              href="/marketing/partner-panel"
-              className="flex-1 flex items-center justify-center gap-1.5 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl px-3 py-2.5 hover:border-gray-300 hover:bg-gray-50 transition-colors"
-            >
-              🔑 파트너패널
-            </Link>
-          )}
+        {/*
+          업무 공간 — 파트너패널과 카비어 비즈를 한 상자에 담는다.
 
-          {/*
-            카비어 비즈 — 상사 통합관리. 지금 쓰는 계정 그대로 넘어가므로 저쪽에서
-            다시 로그인하지 않는다(소속이 등록된 상사와 맞으면 바로 합류한다).
-            헤더 드롭다운에도 같은 버튼이 있지만, 드롭다운은 열어 봐야 보여서
-            마이페이지에도 둔다 — 상사 쓰는 사람은 여기부터 온다.
-          */}
-          <button
-            type="button"
-            onClick={() => void goBiz()}
-            disabled={bizBusy}
-            className="flex-1 flex items-center justify-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2.5 hover:bg-indigo-100 transition-colors disabled:opacity-60"
-          >
-            🏢 {bizBusy ? '여는 중…' : '카비어 비즈'}
-          </button>
+          따로 떨어진 버튼 두 개로 두었더니 같은 걸 두 번 넣은 것처럼 보였다.
+          실제로는 쓰는 사람도 하는 일도 다르다:
+           · 파트너패널 — 카비어에 검차를 "의뢰하는" 발주사용. 우리 회사 의뢰 건 조회,
+             계약정보 기록, 완료 알림. 실체는 관리자 대시보드의 발주사 계정이다.
+           · 카비어 비즈 — 상사 "내부" 전산. 출퇴근·정산·매물·상담.
+          서버도 DB도 다르다. 그래서 합치지 않고 한 상자에 나란히 둔다.
+        */}
+        <div className="mt-3 rounded-2xl border border-gray-200 bg-white p-3">
+          <p className="text-[11px] font-black text-gray-400 mb-2 px-0.5">업무 공간</p>
+          <div className="flex gap-2">
+            {partnerAppStatus === 'approved' ? (
+              <a
+                href="https://carvior.store/admin/login"
+                target="_blank" rel="noreferrer"
+                className="flex-1 flex flex-col items-center justify-center gap-0.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 hover:bg-emerald-100 transition-colors"
+              >
+                <span>🔑 파트너패널</span>
+                <span className="text-[10px] font-medium text-emerald-600">검차 의뢰 관리</span>
+              </a>
+            ) : partnerAppStatus === 'pending' ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-0.5 text-xs font-bold text-gray-400 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5">
+                <span>🔑 파트너패널</span>
+                <span className="text-[10px] font-medium text-gray-400">신청 확인 중</span>
+              </div>
+            ) : (
+              <Link
+                href="/marketing/partner-panel"
+                className="flex-1 flex flex-col items-center justify-center gap-0.5 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl px-3 py-2.5 hover:border-gray-300 hover:bg-gray-50 transition-colors"
+              >
+                <span>🔑 파트너패널</span>
+                <span className="text-[10px] font-medium text-gray-400">검차 의뢰 관리</span>
+              </Link>
+            )}
+
+            {/* 소속이 등록된 상사와 맞으면 다시 로그인하지 않고 바로 들어간다 */}
+            <button
+              type="button"
+              onClick={() => void goBiz()}
+              disabled={bizBusy}
+              className="flex-1 flex flex-col items-center justify-center gap-0.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2.5 hover:bg-indigo-100 transition-colors disabled:opacity-60"
+            >
+              <span>🏢 {bizBusy ? '여는 중…' : '카비어 비즈'}</span>
+              <span className="text-[10px] font-medium text-indigo-500">상사 통합관리</span>
+            </button>
+          </div>
+          <Link href="/mypage/settings" className="block text-center text-[10px] text-gray-400 hover:text-violet-500 mt-2 transition-colors">
+            소속 상사가 안 잡히면 계정 설정에서 상호를 확인해 주세요 →
+          </Link>
         </div>
       </div>
 
