@@ -24,6 +24,59 @@ export default function NoticePage() {
         <h1 className="text-3xl font-black text-gray-900 mb-10">공지사항</h1>
 
         {/*
+          조합임원 검차 혜택 (2026-12-16).
+
+          ⚠ 남은 자리 수는 여기 적지 않는다. 공지는 손으로 쓰는 글이라 자리가 차도
+             숫자가 안 바뀐다 — "3자리 남음"이 영영 남아 거짓말이 된다. 남은 자리는
+             신청 화면이 서버에서 세어 보여준다.
+          ⚠ 금액은 조합임원 특가 하나만 적는다. 일반 요금은 차급별이라 여기 적으면
+             표가 바뀔 때 같이 안 고쳐진다(그래서 99,000/132,000이 한참 틀려 있었다).
+        */}
+        <article className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden mb-8">
+          <header className="px-7 py-6 border-b border-amber-100 bg-amber-50/50">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-[11px] font-black text-amber-800 bg-white border border-amber-200 px-2.5 py-1 rounded-full">
+                혜택
+              </span>
+              <time className="text-xs text-gray-400" dateTime="2026-12-16">2026. 12. 16.</time>
+            </div>
+            <h2 className="text-2xl font-black text-gray-900">
+              조합임원 검차 <span className="text-amber-600">선착순 5분 무료</span>
+            </h2>
+          </header>
+          <div className="px-7 py-6 space-y-4 text-sm text-gray-600 leading-relaxed">
+            <p>
+              조합임원께 카비어 출장검차를 <strong className="font-bold text-gray-900">선착순 5분까지 무료</strong>로
+              제공해 드립니다. 선착순이 마감된 뒤에도 조합임원께는
+              <strong className="font-bold text-amber-600"> 차급과 관계없이 99,000원</strong>의 특가로 이용하실 수 있습니다.
+            </p>
+            <div className="rounded-xl border border-gray-200 overflow-hidden">
+              <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                <span className="font-bold text-gray-700">선착순 5분</span>
+                <span className="font-black text-amber-600">무료</span>
+              </div>
+              <div className="px-4 py-3 flex items-center justify-between">
+                <span className="font-bold text-gray-700">이후 조합임원</span>
+                <span className="font-black text-gray-900">99,000원 (차급 무관)</span>
+              </div>
+            </div>
+            <p className="text-xs text-gray-400">
+              일반 요금은 차급에 따라 달라집니다. 신청 화면에서 차량을 고르시면 금액이 바로 표시됩니다.
+            </p>
+            <p>
+              신청하실 때 <strong className="font-bold text-gray-900">&quot;조합임원입니다&quot;</strong>에 체크해 주세요.
+              남은 자리는 신청 화면에서 실시간으로 확인하실 수 있고, 접수 후 조합임원 여부를 확인드립니다.
+            </p>
+            <a
+              href="/inspection"
+              className="inline-block bg-amber-500 hover:bg-amber-400 text-white font-black px-6 py-3 rounded-xl text-sm transition-colors"
+            >
+              검차 신청하기 →
+            </a>
+          </div>
+        </article>
+
+        {/*
           도메인 이전 안내 (2026-12-04).
           지금 상태: carvior.kr의 A레코드와 인증서(carvior.kr / www.carvior.kr)는 붙었고,
           서버는 carvior.kr → carvior.store 로 301을 돌려보내고 있다. 즉 새 주소로 들어와도

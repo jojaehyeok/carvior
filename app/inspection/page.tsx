@@ -24,7 +24,7 @@ import { getCurrentAddress } from '@/lib/currentLocation';
 import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
 import PrivacyModal from '@/components/PrivacyModal';
 import {
-  CarOrigin, EV_SURCHARGE, INSPECTION_TYPES, InspectionType, classesFor, priceFor,
+  CarOrigin, EV_SURCHARGE, INSPECTION_TYPES, InspectionType, UNION_MEMBER_PRICE, classesFor, priceFor,
 } from '@/lib/inspectionPricing';
 
 const API = 'https://carvior.store/api/v1';
@@ -139,9 +139,41 @@ function InspectionInner() {
     }).open();
   };
 
+  /*
+    조합임원 여부.
+
+    체크하면 차급과 무관하게 조합임원 특가가 되고, 선착순 자리가 남아 있으면 0원이 된다.
+    증빙을 받지 않는다 — 조합원 명부가 없어 서버도 확인할 방법이 없기 때문이다.
+    실제 확인은 접수 뒤 사람이 한다.
+  */
+  const [unionMember, setUnionMember] = useState(false);
+  // 남은 자리는 서버가 센다. 화면에 숫자를 따로 적어 두면 둘이 어긋난다.
+  const [unionFree, setUnionFree] = useState<{ remaining: number; limit: number } | null>(null);
+
+  useEffect(() => {
+    fetch(`${API}/external/request/union-free-count`)
+      .then(r => r.json())
+      .then(d => setUnionFree({ remaining: Number(d?.remaining) || 0, limit: Number(d?.limit) || 0 }))
+      .catch(() => {});
+  }, []);
+
+  /* 선착순 자리가 남아 있고 조합임원이면 무료다. */
+  const unionFreeNow = unionMember && !!unionFree && unionFree.remaining > 0;
+
   const basePrice = carClass ? priceFor(origin, carClass) : null;
   // EV_SURCHARGE가 0인 동안은 전기차를 골라도 금액이 그대로다(의도된 동작).
-  const amount = basePrice == null ? null : basePrice + (isEv ? EV_SURCHARGE : 0);
+  const listPrice = basePrice == null ? null : basePrice + (isEv ? EV_SURCHARGE : 0);
+  /*
+    실제 청구액.
+
+    순서가 중요하다 — 무료가 특가를 이긴다. 반대로 두면 선착순에 든 분이 99,000원을
+    내게 된다.
+  */
+  const amount = listPrice == null
+    ? null
+    : unionFreeNow ? 0
+    : unionMember ? UNION_MEMBER_PRICE
+    : listPrice;
   const typeInfo = INSPECTION_TYPES.find(t => t.key === type)!;
 
   // 배정이 안 되는 지역/날짜라고 접수를 막아버리면 손님은 그 자리에서 나간다.
@@ -153,7 +185,8 @@ function InspectionInner() {
   // unconfirmed=true면 시간 선택을 요구하지 않는다 — 어차피 그 날짜엔 고를 수 있는
   // 시간이 없어서 들어온 경로다. 날짜는 "희망일"로 받아 두고 담당자가 조율한다.
   const submit = async (unconfirmed = false) => {
-    if (!carClass || !amount) return alert('차급을 선택해주세요.');
+    // ⚠ amount 는 무료건에서 0 이다. !amount 로 보면 0 이 걸려서 신청이 막힌다.
+    if (!carClass || amount == null) return alert('차급을 선택해주세요.');
     if (!form.name.trim()) return alert('성함을 입력해주세요.');
     if (!form.contact.trim()) return alert('연락처를 입력해주세요.');
     if (!form.address.trim()) return alert('차량이 있는 주소를 입력해주세요.');
@@ -184,12 +217,14 @@ function InspectionInner() {
           unconfirmedReason: unconfirmed ? unconfirmedReason : null,
           paymentMethod: 'BANK_TRANSFER',
           privacyAgreed,
+          unionMember,
           carOrigin: origin,
           amount,
           listingUrl: form.listingUrl.trim() || '',
           additionalMemo: [
             unconfirmed ? `[일정 미확정] ${unconfirmedReason} — 담당자 일정 조율 필요` : null,
             `[검차 종류] ${typeInfo.label}`,
+            unionMember ? (unionFreeNow ? '[조합임원] 선착순 무료 대상 — 확인 필요' : '[조합임원] 특가 99,000원 — 확인 필요') : null,
             `[차급] ${origin === 'DOMESTIC' ? '국산' : '수입'} · ${classesFor(origin).find(c => c.key === carClass)?.label}`,
             // 평가사가 현장에 뭘 들고 갈지 달라진다 — 메모 맨 앞쪽에 보이게 둔다.
             isEv ? '[전기차] 전기차 점검 준비 필요' : null,
@@ -581,9 +616,44 @@ function InspectionInner() {
               {isEv && ' · 전기차'}
             </span>
             <span className="text-xl font-black text-violet-600">
-              {amount ? won(amount) : '차급 선택 필요'}
+              {amount == null ? '차급 선택 필요'
+                : amount === 0 ? '무료'
+                : (
+                  <>
+                    {unionMember && listPrice != null && listPrice > amount && (
+                      <span className="text-sm font-bold text-slate-400 line-through mr-2">{won(listPrice)}</span>
+                    )}
+                    {won(amount)}
+                  </>
+                )}
             </span>
           </div>
+
+          {/*
+            조합임원 — 선착순 자리가 남았으면 무료, 아니면 차급 무관 특가.
+
+            자리 수는 서버가 세서 내려준다. 여기 숫자를 적어 두면 다 찬 뒤에도
+            "남았다"고 말하게 되는데, 그건 거짓말이 된다.
+          */}
+          <label className="flex items-start gap-2.5 mb-3 rounded-xl border-2 border-amber-200 bg-amber-50 px-4 py-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={unionMember}
+              onChange={e => setUnionMember(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-amber-600 shrink-0"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-black text-amber-900">조합임원입니다</span>
+              <span className="block text-[11px] text-amber-700 mt-0.5 leading-relaxed">
+                {unionFree == null
+                  ? '차급과 관계없이 특가로 이용하실 수 있어요.'
+                  : unionFree.remaining > 0
+                    ? `선착순 ${unionFree.limit}분 무료 — ${unionFree.remaining}자리 남았어요.`
+                    : `선착순 무료는 마감됐어요. 차급 무관 ${won(UNION_MEMBER_PRICE)} 특가로 이용하실 수 있어요.`}
+                <br />접수 후 조합임원 여부를 확인드립니다.
+              </span>
+            </span>
+          </label>
 
           <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-4">
             <p className="text-xs font-black text-violet-700 mb-1.5">입금 계좌 (계좌이체만 가능)</p>
@@ -622,13 +692,13 @@ function InspectionInner() {
           <button
             type="button"
             onClick={() => submit()}
-            disabled={submitting || !amount || !privacyAgreed}
+            disabled={submitting || amount == null || !privacyAgreed}
             className="w-full mt-3 bg-violet-600 hover:bg-violet-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black py-4 rounded-xl text-sm transition-colors"
           >
             {submitting ? '접수 중…'
-              : !amount ? '차급을 선택해주세요'
+              : amount == null ? '차급을 선택해주세요'
               : !privacyAgreed ? '개인정보 수집 동의가 필요합니다'
-              : `${typeInfo.label} 신청하기 (${won(amount)})`}
+              : `${typeInfo.label} 신청하기 (${amount === 0 ? '무료' : won(amount)})`}
           </button>
         </section>
 

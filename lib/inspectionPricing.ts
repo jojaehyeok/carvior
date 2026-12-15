@@ -81,6 +81,28 @@ const PRICE: Record<CarOrigin, Record<string, number>> = {
   },
 };
 
+/*
+  안내 문구에 쓰는 최저가 — 표에서 끌어온다.
+
+  홍보 페이지와 팝업에 99,000원이 박혀 있었는데 표가 바뀐 뒤에도 그대로 남아,
+  고객이 "99,000원"을 보고 들어와 신청 화면에서 100,000원을 보는 상태였다.
+  표를 고치면 안내도 같이 따라오게 여기서 계산한다 — 다시는 손으로 적지 말 것.
+*/
+export const LOWEST_PRICE = Math.min(
+  ...Object.values(PRICE).flatMap((tier) => Object.values(tier)),
+);
+
+/*
+  조합임원 특가 — 차종·차급을 가리지 않는 정액이다.
+
+  일반 표의 최저가(국산 경차 100,000원)보다도 낮게 잡은 값이라, 어떤 차를 가져와도
+  이 값이 더 싸다. 수입 대형(180,000원)이면 81,000원이 빠진다.
+*/
+export const UNION_MEMBER_PRICE = 99_000;
+
+/** 선착순 무료 자리 수. 이 수를 넘으면 조합임원도 UNION_MEMBER_PRICE 를 낸다. */
+export const UNION_FREE_LIMIT = 5;
+
 export function classesFor(origin: CarOrigin): CarClass[] {
   return CLASS_LABELS
     .filter(c => PRICE[origin][c.key] != null)
