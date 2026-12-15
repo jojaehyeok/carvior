@@ -564,6 +564,8 @@ export default function MypagePage() {
            · 파트너패널 — 카비어에 검차를 "의뢰하는" 발주사용. 우리 회사 의뢰 건 조회,
              계약정보 기록, 완료 알림. 실체는 관리자 대시보드의 발주사 계정이다.
            · 카비어 비즈 — 상사 "내부" 전산. 출퇴근·정산·매물·상담.
+             2026-12-15부터 검차 관리가 들어가서, 상사 직원은 여기서 바로 검차를
+             맡기고 배정·리포트까지 본다. 비즈를 쓰는 분에게는 파트너패널이 필요 없다.
           서버도 DB도 다르다. 그래서 합치지 않고 한 상자에 나란히 둔다.
         */}
         <div className="mt-3 rounded-2xl border border-gray-200 bg-white p-3">
@@ -601,7 +603,7 @@ export default function MypagePage() {
               className="flex-1 flex flex-col items-center justify-center gap-0.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2.5 hover:bg-indigo-100 transition-colors disabled:opacity-60"
             >
               <span>🏢 {bizBusy ? '여는 중…' : '카비어 비즈'}</span>
-              <span className="text-[10px] font-medium text-indigo-500">상사 통합관리</span>
+              <span className="text-[10px] font-medium text-indigo-500">검차 신청 · 진행 현황</span>
             </button>
           </div>
           <Link href="/mypage/settings" className="block text-center text-[10px] text-gray-400 hover:text-violet-500 mt-2 transition-colors">
