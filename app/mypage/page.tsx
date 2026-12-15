@@ -33,6 +33,17 @@ interface StoreItem {
   depositConfirmed?: boolean;
   transportPreferredDateTime?: string | null;
   transportRequestedAt?: string | null;
+
+  /**
+   * 내가 올린 차인가.
+   *
+   * 마이페이지는 이제 **같은 상사 사람들 차**도 같이 보여준다(딜러 승인된 회원끼리,
+   * 상호명으로 묶는다). 담당자가 쉬거나 그만두면 그 차를 아무도 못 건드리던 것을
+   * 풀려고 그렇게 했는데, 표시가 없으면 "내가 이걸 언제 올렸지"가 된다.
+   */
+  mine?: boolean;
+  /** 같은 상사 사람이 올린 차일 때 그 사람 이름 */
+  registeredByName?: string | null;
 }
 
 // 낙찰 이후 세부단계(winner_selected/in_transit/transit_done/completed)를
@@ -811,6 +822,12 @@ export default function MypagePage() {
                         <p className="text-[11px] text-gray-400 mt-0.5 leading-relaxed">
                           {item.carNumber} · {item.year}년 · {item.mileage?.toLocaleString()}km
                         </p>
+                        {/* 같은 상사 사람이 올린 차 — 내 차 목록에 남의 이름 없이 섞이면 헷갈린다 */}
+                        {item.mine === false && (
+                          <p className="text-[11px] text-violet-500 font-semibold mt-0.5 leading-relaxed">
+                            같은 상사 · {item.registeredByName || '다른 분'}이 등록
+                          </p>
+                        )}
                         <p className="text-base font-black text-violet-600 mt-1 leading-none">
                           {item.priceKRW ? `${Math.round(Number(item.priceKRW) / 10000).toLocaleString()}만원` : '가격 미정'}
                         </p>
