@@ -71,22 +71,25 @@ export default function InspectionPromoPopup() {
             ))}
           </div>
 
-          {/* 선착순 마감 뒤 가격 */}
+          {/*
+            선착순 마감 뒤 가격.
+
+            조합임원 특가는 차종을 안 가린다 — 수입차도 99,000원이라 일반가(132,000원)
+            대비 33,000원이 빠진다. 국산차는 일반가와 같으므로 "수입차도 동일"을 반드시
+            같이 적는다. 그 한 줄이 없으면 조합임원 입장에서 혜택이 없어 보인다.
+          */}
           <div className="rounded-xl border-2 border-violet-200 bg-gradient-to-b from-violet-50 to-white px-3 py-3 mb-3">
             <p className="text-center text-[11px] font-black text-violet-600 mb-2">선착순 마감 후 검차비</p>
-            <div className="flex items-stretch gap-2">
-              <div className="flex-1 text-center">
-                <span className="inline-block text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full mb-1">국산차</span>
-                <p className="text-xl font-black text-gray-900 leading-none">99,000<span className="text-xs font-bold">원</span></p>
-                <p className="text-[10px] text-gray-400 mt-0.5">VAT 포함</p>
-              </div>
-              <div className="w-px bg-violet-100" />
-              <div className="flex-1 text-center">
-                <span className="inline-block text-[10px] font-bold text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full mb-1">수입차</span>
-                <p className="text-xl font-black text-gray-900 leading-none">132,000<span className="text-xs font-bold">원</span></p>
-                <p className="text-[10px] text-gray-400 mt-0.5">VAT 포함</p>
-              </div>
+
+            <div className="rounded-lg bg-white border border-violet-200 px-3 py-2.5 text-center mb-2">
+              <span className="inline-block text-[10px] font-black text-white bg-violet-600 px-2 py-0.5 rounded-full mb-1">조합임원 특가</span>
+              <p className="text-2xl font-black text-gray-900 leading-none">99,000<span className="text-xs font-bold">원</span></p>
+              <p className="text-[10px] font-bold text-violet-600 mt-1">수입차도 동일 · VAT 포함</p>
             </div>
+
+            <p className="text-center text-[10px] text-gray-400 leading-relaxed">
+              일반 국산 99,000원 · 수입 132,000원
+            </p>
           </div>
 
           {/*
