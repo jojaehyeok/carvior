@@ -51,10 +51,10 @@ export default function InspectionPromoPopup() {
       */}
       <div className="bg-amber-50 border-b-2 border-amber-200 px-4 py-3">
         <p className="text-center text-[13px] font-black text-amber-900 leading-tight">
-          🎉 조합임원 <span className="text-amber-600">상사별 1건</span> — 검차 1회 <span className="text-amber-600">무료</span>
+          🎉 조합임원 선착순 <span className="text-amber-600">5분</span> — 검차 1회 <span className="text-amber-600">무료</span>
         </p>
         <p className="text-center text-[11px] text-amber-700 mt-1">
-          선착순 5개 상사 · 신청하실 때 조합임원이라고 적어주세요
+          신청하실 때 조합임원이라고 적어주세요
         </p>
       </div>
 
