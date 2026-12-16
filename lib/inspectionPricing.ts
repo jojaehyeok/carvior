@@ -100,8 +100,22 @@ export const LOWEST_PRICE = Math.min(
 */
 export const UNION_MEMBER_PRICE = 99_000;
 
-/** 선착순 무료 자리 수. 이 수를 넘으면 조합임원도 UNION_MEMBER_PRICE 를 낸다. */
+/*
+  무료 검차 자리 — **상사별 1건, 전체 5개 상사**.
+
+  '선착순 5분'에서 바뀌었다(2026-12-17 유저 결정). 사람 다섯으로 두면 한 상사가
+  다섯 대를 넣고 끝날 수 있어서, 써 보신 상사가 하나뿐으로 남는다.
+
+  '상사'는 **마이페이지에서 사무장이 승인한 소속**으로 가린다. 접수 폼에서 번호를
+  받지 않는다 — 손으로 치면 아무 번호나 적고 상사별 1건을 우회할 수 있어서 검증이
+  안 된다. 그래서 무료는 로그인하고 소속이 승인된 분만 받으신다.
+
+  이 수를 넘으면 조합임원도 UNION_MEMBER_PRICE 를 낸다.
+*/
 export const UNION_FREE_LIMIT = 5;
+
+/** 상사 하나가 쓸 수 있는 무료 건수. 서버의 UNION_FREE_PER_SHOP 과 같은 값이어야 한다. */
+export const UNION_FREE_PER_SHOP = 1;
 
 export function classesFor(origin: CarOrigin): CarClass[] {
   return CLASS_LABELS

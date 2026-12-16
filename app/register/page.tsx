@@ -4,7 +4,14 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 
-type Role = 'user' | 'dealer';
+/*
+  가입 유형.
+
+  'office'(사무장)는 role 로 저장되지 않는다 — 서버에서는 officeStatus 로 구분한다.
+  사무장도 딜러일 수 있고, role 을 늘리면 권한을 보는 자리마다 갈래가 하나씩 는다.
+  여기서는 어떤 칸을 보여 줄지 가르는 데에만 쓴다.
+*/
+type Role = 'user' | 'dealer' | 'office';
 
 interface DocFile {
   file: File | null;
@@ -114,6 +121,9 @@ export default function RegisterPage() {
   }, []);
   const [marketingConsent, setMarketingConsent] = useState(false);
 
+  // 사무장 전용 — 소속 승인을 해 줄 사람이라 사업자등록증이 필수다.
+  const [officeBizNum,  setOfficeBizNum]  = useState('');
+
   // 딜러 전용
   const [licenseDoc,    setLicenseDoc]    = useState<DocFile>(emptyDoc());
   const [businessDoc,   setBusinessDoc]   = useState<DocFile>(emptyDoc());
@@ -133,10 +143,27 @@ export default function RegisterPage() {
     if (hasBusiness && !businessDoc.uploaded) {
       setError('사업자등록증을 업로드해주세요.'); return;
     }
+    if (role === 'office') {
+      if (!businessDoc.uploaded) { setError('사업자등록증을 업로드해주세요.'); return; }
+      if (officeBizNum.replace(/[^0-9]/g, '').length < 10) {
+        setError('사업자등록번호를 정확히 입력해주세요.'); return;
+      }
+      if (!companyName.trim()) { setError('상호명을 입력해주세요.'); return; }
+    }
 
     setLoading(true);
     try {
-      const body: Record<string, string | boolean> = { email, password, name, phone, role, marketingConsent };
+      const body: Record<string, string | boolean> = {
+        email, password, name, phone, marketingConsent,
+        // 사무장은 role 로 저장하지 않는다 — 일반 회원으로 두고 officeStatus 로 가린다.
+        role: role === 'office' ? 'user' : role,
+      };
+      if (role === 'office') {
+        body.officeApply    = true;
+        body.businessRegUrl = businessDoc.url;
+        body.shopBizNumber  = officeBizNum.replace(/[^0-9]/g, '');
+        body.companyName    = companyName;
+      }
       if (role === 'dealer') {
         body.dealerLicenseUrl = licenseDoc.url;
         if (hasBusiness) {
@@ -179,7 +206,7 @@ export default function RegisterPage() {
 
         {/* 유형 선택 */}
         <div className="flex gap-2 mb-6 p-1 bg-gray-100 rounded-xl">
-          {(['user', 'dealer'] as Role[]).map(r => (
+          {(['user', 'dealer', 'office'] as Role[]).map(r => (
             <button
               key={r}
               type="button"
@@ -188,7 +215,7 @@ export default function RegisterPage() {
                 role === r ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-400 hover:text-gray-600'
               }`}
             >
-              {r === 'user' ? '일반 회원' : '딜러'}
+              {r === 'user' ? '일반 회원' : r === 'dealer' ? '딜러' : '사무장'}
             </button>
           ))}
         </div>
@@ -230,6 +257,19 @@ export default function RegisterPage() {
           </div>
         )}
 
+        {/* 사무장: 안내 */}
+        {role === 'office' && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-5">
+            <p className="text-xs font-black text-amber-800 mb-1">사무장 회원 안내</p>
+            <p className="text-xs text-amber-700 leading-relaxed">
+              사업자등록증 필수 · 카비어가 확인한 뒤 승인됩니다.<br />
+              승인되면 <strong className="font-bold">우리 상사 딜러들의 소속을 직접 승인</strong>하실 수 있습니다 —
+              승인된 분들끼리 매물을 같이 보고 관리합니다.<br />
+              누가 우리 상사 사람인지는 사무실에 계신 분이 가장 잘 아십니다.
+            </p>
+          </div>
+        )}
+
         {/* 이메일 폼 */}
         <form onSubmit={handleSubmit} className="space-y-3">
           <input type="text" required placeholder="이름"
@@ -247,6 +287,34 @@ export default function RegisterPage() {
           <input type="password" required placeholder="비밀번호 확인"
             value={pw2} onChange={e => setPw2(e.target.value)}
             className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-violet-500 bg-white" />
+
+          {/* 사무장 서류 — 이 번호가 그 상사의 열쇠가 된다 */}
+          {role === 'office' && (
+            <div className="space-y-4 pt-2">
+              <div className="border-t border-gray-100 pt-4">
+                <p className="text-xs font-black text-gray-700 mb-3">상사 확인 서류</p>
+                <div className="space-y-3">
+                  <FileUploadField
+                    label="사업자등록증"
+                    required
+                    hint="사진 또는 스캔본 (JPG, PNG, PDF)"
+                    doc={businessDoc}
+                    onChange={setBusinessDoc}
+                  />
+                  <input type="text" inputMode="numeric" placeholder="사업자등록번호 (000-00-00000)"
+                    value={officeBizNum} onChange={e => setOfficeBizNum(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-violet-500 bg-white" />
+                  <input type="text" placeholder="상호명"
+                    value={companyName} onChange={e => setCompanyName(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-violet-500 bg-white" />
+                  <p className="text-[11px] text-gray-400 leading-relaxed">
+                    이 사업자등록번호가 우리 상사를 가리는 열쇠가 됩니다. 딜러분들이 같은 번호로
+                    소속을 신청하면 사무장님 화면에 떠서, 승인하신 분만 들어옵니다.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* 딜러 서류 업로드 */}
           {role === 'dealer' && (
@@ -318,7 +386,7 @@ export default function RegisterPage() {
             type="submit" disabled={loading}
             className="w-full py-3.5 rounded-xl bg-violet-600 text-white font-bold text-sm hover:bg-violet-700 transition-colors disabled:opacity-50"
           >
-            {loading ? '가입 중…' : role === 'dealer' ? '딜러 가입 신청' : '회원가입'}
+            {loading ? '가입 중…' : role === 'dealer' ? '딜러 가입 신청' : role === 'office' ? '사무장 가입 신청' : '회원가입'}
           </button>
         </form>
 

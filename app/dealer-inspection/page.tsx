@@ -10,6 +10,7 @@
 // — 차주에게 가면 안 되는 건이라 출처를 바꾸면 안 된다.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { BANK_INFO } from '@/lib/bank';
 import { useVisitDates } from '@/lib/useVisitDates';
@@ -66,13 +67,25 @@ const won = (n: number) => `${n.toLocaleString()}원`;
 export default function DealerInspectionPage() {
   const [carOrigin, setCarOrigin] = useState<CarOrigin>('DOMESTIC');
   /*
-    조합임원 혜택 — 선착순 무료 + 차급 무관 특가.
+    무료 자리는 **로그인한 계정의 승인된 소속**으로 가린다.
+
+    접수 자체는 로그인 없이 받는다(그게 이 서비스의 입구다). 무료만 로그인이 필요한
+    이유 — 상사별 1건을 세려면 어느 상사인지 알아야 하는데, 폼에서 번호를 받으면
+    아무 번호나 적고 그만이라 검증이 안 된다. 사무장이 승인한 소속만 믿는다.
+  */
+  const { data: session } = useSession();
+  const sessionUserId = (session?.user as { id?: number | string } | undefined)?.id;
+
+  /*
+    조합임원 혜택 — 상사별 1건 무료 + 차급 무관 특가.
 
     조합은 전부 딜러라 조합임원이 들어올 자리는 구매동행(/inspection)이 아니라 여기다.
     /inspection 에도 같은 칸이 있지만 그쪽은 리포트가 차주에게 가는 상품이다.
   */
   const [unionMember, setUnionMember] = useState(false);
-  const [unionFree, setUnionFree] = useState<{ remaining: number } | null>(null);
+  const [unionFree, setUnionFree] = useState<
+    { remaining: number; eligible?: boolean; shopUsed?: boolean } | null
+  >(null);
   const [form, setForm] = useState({
     dealerName: '',
     contact: '',
@@ -154,17 +167,25 @@ export default function DealerInspectionPage() {
   // 남은 무료 자리 — 로그인 전에도 읽히는 공개 엔드포인트다.
   useEffect(() => {
     let alive = true;
-    fetch(`${API}/external/request/union-free-count`)
+    const q = sessionUserId ? `?userId=${sessionUserId}` : '';
+    fetch(`${API}/external/request/union-free-count${q}`)
       .then(r => (r.ok ? r.json() : null))
       .then(d => alive && setUnionFree(d && typeof d.remaining === 'number' ? d : null))
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, []);
+  }, [sessionUserId]);
 
-  /** 지금 누르면 무료인지 — 체크를 켰고 자리가 남아 있을 때만. */
-  const unionFreeNow = unionMember && !!unionFree && unionFree.remaining > 0;
+  /*
+    지금 누르면 무료인지.
+
+    네 가지가 다 맞아야 한다 — 조합임원 체크, 남은 자리, 승인된 소속(eligible),
+    그리고 그 상사가 아직 안 썼을 것. 서버도 같은 조건을 다시 본다(금액을 화면이
+    계산해서 보내기 때문에, 여기만 보면 0원 요청으로 뚫린다).
+  */
+  const unionFreeNow =
+    unionMember && !!unionFree && unionFree.remaining > 0 && !!unionFree.eligible && !unionFree.shopUsed;
 
   const base = CAR_PRICING[carOrigin].base;
   const surcharge = estimate?.surcharge ?? 0;
@@ -212,12 +233,14 @@ export default function DealerInspectionPage() {
           carOrigin,
           amount: total,
           unionMember,
+          // 번호가 아니라 계정을 보낸다 — 상사 번호는 서버가 승인된 소속에서 읽는다.
+          unionUserId: sessionUserId ? Number(sessionUserId) : undefined,
           listingUrl: form.listingUrl.trim() || '',
           additionalMemo: [
             `[차량 구분] ${CAR_PRICING[carOrigin].label}${CAR_PRICING[carOrigin].sub ? ` (${CAR_PRICING[carOrigin].sub})` : ''}`,
             unionMember
               ? unionFreeNow
-                ? '[조합임원] 선착순 무료 대상 — 확인 필요'
+                ? '[조합임원] 상사별 1건 무료 대상 — 확인 필요'
                 : `[조합임원] 특가 ${UNION_MEMBER_PRICE.toLocaleString()}원 — 확인 필요`
               : null,
             form.memo.trim(),
@@ -430,9 +453,13 @@ export default function DealerInspectionPage() {
                   <span className="block text-[11px] text-slate-600 mt-0.5 leading-relaxed">
                     {unionFree == null
                       ? `차급과 관계없이 ${UNION_MEMBER_PRICE.toLocaleString()}원`
-                      : unionFree.remaining > 0
-                        ? `선착순 ${UNION_FREE_LIMIT}분 무료 — 지금 ${unionFree.remaining}자리 남았습니다`
-                        : `선착순 ${UNION_FREE_LIMIT}분 무료는 마감됐습니다. 차급 무관 ${UNION_MEMBER_PRICE.toLocaleString()}원으로 접수됩니다`}
+                      : unionFree.remaining <= 0
+                        ? `무료 자리(${UNION_FREE_LIMIT}개 상사)가 모두 찼습니다. 차급 무관 ${UNION_MEMBER_PRICE.toLocaleString()}원으로 접수됩니다`
+                        : unionFree.shopUsed
+                          ? `이 상사는 무료 검차를 이미 쓰셨습니다. 차급 무관 ${UNION_MEMBER_PRICE.toLocaleString()}원으로 접수됩니다`
+                          : unionFree.eligible
+                            ? `상사별 1건 무료 — ${UNION_FREE_LIMIT}개 상사 중 ${unionFree.remaining}자리 남았습니다`
+                            : `상사별 1건 무료 — ${unionFree.remaining}자리 남았습니다 (소속 승인이 필요합니다)`}
                   </span>
                   {/* 할증이 붙는다는 걸 체크하기 전에 알려 준다 — 금액 표에서 처음 보면
                       "99,000원이라더니" 가 된다. */}
@@ -442,6 +469,36 @@ export default function DealerInspectionPage() {
                   </span>
                 </span>
               </label>
+
+              {/*
+                무료를 못 받는 이유를 접수 전에 말해 준다.
+
+                금액표에서 "99,000원"을 보고 나서야 알면 왜 무료가 아닌지 알 길이 없다.
+                번호를 여기서 받지 않는 대신, 어디로 가면 되는지는 알려 줘야 한다.
+              */}
+              {unionMember && unionFree != null && unionFree.remaining > 0 && !unionFree.shopUsed && !unionFree.eligible && (
+                <div className="mt-3 pt-3 border-t border-amber-200/70">
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    {sessionUserId ? (
+                      <>
+                        무료 검차는 <strong className="font-bold">소속 상사가 승인된 계정</strong>만 받으실 수 있습니다.
+                        사업자등록번호로 신청하시면 사무장님이 승인해 주십니다.{' '}
+                        <Link href="/mypage/settings" className="underline font-bold text-amber-700">
+                          마이페이지에서 소속 신청하기
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        무료 검차는 <strong className="font-bold">로그인하고 소속이 승인된 계정</strong>만 받으실 수 있습니다.
+                        지금 접수하시면 차급 무관 특가로 들어갑니다.{' '}
+                        <Link href="/login" className="underline font-bold text-amber-700">
+                          로그인하기
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* 차종 — 조합임원은 차급으로 금액이 갈리지 않아 고를 필요가 없다 */}
@@ -634,7 +691,7 @@ export default function DealerInspectionPage() {
               {unionMember ? (
                 <div className="space-y-1.5 text-sm">
                   <Row
-                    label={unionFreeNow ? '조합임원 선착순 무료' : '조합임원 특가 (차급 무관)'}
+                    label={unionFreeNow ? '조합임원 무료 (상사별 1건)' : '조합임원 특가 (차급 무관)'}
                     value={unionFreeNow ? '0원' : won(UNION_MEMBER_PRICE)}
                   />
                   {/* 무료 건에는 할증도 안 받으므로 줄 자체를 안 그린다 — 0원 옆에

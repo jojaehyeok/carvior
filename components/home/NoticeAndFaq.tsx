@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 const NOTICES = [
-  { title: '조합임원 검차 선착순 5분 무료 · 차급 무관 99,000원 특가', date: '2026.12.16', href: '/notice' },
+  { title: '조합임원 검차 상사별 1건 무료 · 차급 무관 99,000원 특가', date: '2026.12.17', href: '/notice' },
   { title: '홈페이지 주소가 carvior.kr 로 바뀝니다', date: '2026.12.04', href: '/notice' },
   { title: '카비어 법인전환 안내', date: '2026.10.28', href: '/notice' },
 ];
