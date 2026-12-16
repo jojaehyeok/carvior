@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useVisitDates } from '@/lib/useVisitDates';
 import { clsx } from 'clsx';
 
 /**
@@ -10,16 +11,8 @@ function DateTimeSelector({ onDateTimeSelect }: { onDateTimeSelect: (date: strin
     const [selectedDate, setSelectedDate] = useState<string>('');
     const [selectedTime, setSelectedTime] = useState<string>('');
 
-    const dates = Array.from({ length: 14 }, (_, i) => {
-        const d = new Date();
-        d.setDate(d.getDate() + i);
-        return {
-            full: d.toISOString().split('T')[0],
-            dayName: ['일', '월', '화', '수', '목', '금', '토'][d.getDay()],
-            dateNum: d.getDate(),
-            isWeekend: d.getDay() === 0 || d.getDay() === 6,
-        };
-    });
+    // toISOString 은 UTC 라 새벽에 전날이 나왔고, 서버에서 그려 두면 날짜가 밀렸다(useVisitDates 주석).
+    const dates = useVisitDates(14);
 
     const timeSlots = ['09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00','19:30','20:00'];
 
@@ -49,7 +42,7 @@ function DateTimeSelector({ onDateTimeSelect }: { onDateTimeSelect: (date: strin
                             <span className={clsx("text-[10px] mb-1", selectedDate === item.full ? "text-blue-100" : "text-slate-400")}>
                                 {item.dayName}
                             </span>
-                            <span className={clsx("text-lg font-bold", selectedDate === item.full ? "text-white" : "text-slate-700", !selectedDate && item.isWeekend && "text-red-400")}>
+                            <span className={clsx("text-lg font-bold", selectedDate === item.full ? "text-white" : "text-slate-700", !selectedDate && item.weekend && "text-red-400")}>
                                 {item.dateNum}
                             </span>
                         </button>

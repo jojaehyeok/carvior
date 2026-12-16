@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BANK_INFO } from '@/lib/bank';
+import { useVisitDates } from '@/lib/useVisitDates';
 import { getCurrentAddress } from '@/lib/currentLocation';
 import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
 import { UNION_FREE_LIMIT, UNION_MEMBER_PRICE } from '@/lib/inspectionPricing';
@@ -115,16 +116,8 @@ export default function DealerInspectionPage() {
     document.body.appendChild(s);
   }, []);
 
-  const dates = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    return {
-      full: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
-      dayName: ['일', '월', '화', '수', '목', '금', '토'][d.getDay()],
-      dateNum: d.getDate(),
-      weekend: d.getDay() === 0 || d.getDay() === 6,
-    };
-  });
+  // 서버에서 그리면 캐시된 어제 날짜가 남아 화면 전체가 다시 그려진다(useVisitDates 주석).
+  const dates = useVisitDates(14);
 
   // 주소가 정해지면 출장비를 미리 계산해서 보여준다(접수 전이라 주소만으로 추정)
   const loadEstimate = useCallback(async (address: string) => {
@@ -574,7 +567,7 @@ export default function DealerInspectionPage() {
               <label className="block text-xs font-black text-slate-500 mb-2">
                 희망 방문 날짜 <span className="text-violet-500">*</span>
               </label>
-              <div className="flex gap-2 overflow-x-auto pb-2">
+              <div className="flex gap-2 overflow-x-auto pb-2 min-h-[76px]">
                 {dates.map(d => (
                   <button
                     key={d.full}

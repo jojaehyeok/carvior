@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useVisitDates } from '@/lib/useVisitDates';
 import { useParams } from 'next/navigation';
 import { clsx } from 'clsx';
 import PrivacyModal from '@/components/PrivacyModal';
@@ -15,16 +16,8 @@ function DateTimeSelector({ onDateTimeSelect }: { onDateTimeSelect: (date: strin
     const [selectedDate, setSelectedDate] = useState<string>('');
     const [selectedTime, setSelectedTime] = useState<string>('');
 
-    const dates = Array.from({ length: 60 }, (_, i) => {
-        const d = new Date();
-        d.setDate(d.getDate() + i);
-        return {
-            full: d.toISOString().split('T')[0],
-            dayName: ['일', '월', '화', '수', '목', '금', '토'][d.getDay()],
-            dateNum: d.getDate(),
-            isWeekend: d.getDay() === 0 || d.getDay() === 6,
-        };
-    });
+    // toISOString 은 UTC 라 새벽에 전날이 나왔고, 서버에서 그려 두면 날짜가 밀렸다(useVisitDates 주석).
+    const dates = useVisitDates(60);
 
     const timeSlots = ['09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00','19:30','20:00'];
 
@@ -52,10 +45,10 @@ function DateTimeSelector({ onDateTimeSelect }: { onDateTimeSelect: (date: strin
                             )}
                             style={{ minWidth: '52px' }}
                         >
-                            <span className={clsx('text-[9px] mb-1 font-bold', selectedDate === item.full ? 'text-zinc-400' : item.isWeekend ? 'text-red-400' : 'text-zinc-400')}>
+                            <span className={clsx('text-[9px] mb-1 font-bold', selectedDate === item.full ? 'text-zinc-400' : item.weekend ? 'text-red-400' : 'text-zinc-400')}>
                                 {item.dayName}
                             </span>
-                            <span className={clsx('text-base font-black', selectedDate === item.full ? 'text-white' : item.isWeekend ? 'text-red-500' : 'text-zinc-800')}>
+                            <span className={clsx('text-base font-black', selectedDate === item.full ? 'text-white' : item.weekend ? 'text-red-500' : 'text-zinc-800')}>
                                 {item.dateNum}
                             </span>
                         </button>

@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useVisitDates } from '@/lib/useVisitDates';
 import { clsx } from 'clsx';
 import AppFooter from '@/components/footermodal';
 import PrivacyModal from '@/components/PrivacyModal';
@@ -12,16 +13,8 @@ function DateTimeSelector({ onSelect }: { onSelect: (date: string, time: string)
     const [selDate, setSelDate] = useState('');
     const [selTime, setSelTime] = useState('');
 
-    const dates = Array.from({ length: 14 }, (_, i) => {
-        const d = new Date();
-        d.setDate(d.getDate() + i);
-        return {
-            full: d.toISOString().split('T')[0],
-            day: ['일', '월', '화', '수', '목', '금', '토'][d.getDay()],
-            num: d.getDate(),
-            isWeekend: d.getDay() === 0 || d.getDay() === 6,
-        };
-    });
+    // toISOString 은 UTC 라 새벽에 전날이 나왔고, 서버에서 그려 두면 날짜가 밀렸다(useVisitDates 주석).
+    const dates = useVisitDates(14);
 
     const times = ['09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00','19:30','20:00'];
 
@@ -45,12 +38,12 @@ function DateTimeSelector({ onSelect }: { onSelect: (date: string, time: string)
                             )}
                         >
                             <span className={clsx('text-[9px] mb-0.5', selDate === d.full ? 'text-zinc-400' : 'text-slate-400')}>
-                                {d.day}
+                                {d.dayName}
                             </span>
                             <span className={clsx('text-base font-bold leading-none',
-                                selDate === d.full ? 'text-white' : d.isWeekend ? 'text-red-400' : 'text-zinc-800'
+                                selDate === d.full ? 'text-white' : d.weekend ? 'text-red-400' : 'text-zinc-800'
                             )}>
-                                {d.num}
+                                {d.dateNum}
                             </span>
                         </button>
                     ))}
