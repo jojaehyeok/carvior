@@ -100,8 +100,35 @@ export const LOWEST_PRICE = Math.min(
 */
 export const UNION_MEMBER_PRICE = 99_000;
 
-/** 선착순 무료 자리 수. 이 수를 넘으면 조합임원도 UNION_MEMBER_PRICE 를 낸다. */
+/*
+  무료 검차 자리 — **상사별 1건, 전체 5개 상사**.
+
+  '선착순 5분'에서 바뀌었다(2026-12-17 유저 결정). 사람 다섯으로 두면 한 상사가
+  다섯 대를 넣고 끝날 수 있어서, 써 보신 상사가 하나뿐으로 남는다. 한 상사당 한 대로
+  끊어야 다섯 상사가 한 번씩 써 본다.
+
+  '상사'는 **사업자등록번호**로 가린다. 상호는 손으로 치는 값이라 "애니원모터스"와
+  "애니원 모터스"가 다른 상사가 되어 1건 제한이 그냥 뚫린다.
+
+  이 수를 넘으면 조합임원도 UNION_MEMBER_PRICE 를 낸다.
+*/
 export const UNION_FREE_LIMIT = 5;
+
+/** 상사 하나가 쓸 수 있는 무료 건수. 서버의 UNION_FREE_PER_SHOP 과 같은 값이어야 한다. */
+export const UNION_FREE_PER_SHOP = 1;
+
+/** 사업자등록번호에서 숫자만 — 서버가 세는 모양과 같아야 한다. */
+export function bizDigits(value: string): string {
+  return value.replace(/[^0-9]/g, '');
+}
+
+/** 123-45-67890 모양으로 보기 좋게. 치는 동안에도 어색하지 않게 뒤를 자르지 않는다. */
+export function formatBizNumber(value: string): string {
+  const d = bizDigits(value).slice(0, 10);
+  if (d.length <= 3) return d;
+  if (d.length <= 5) return `${d.slice(0, 3)}-${d.slice(3)}`;
+  return `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}`;
+}
 
 export function classesFor(origin: CarOrigin): CarClass[] {
   return CLASS_LABELS

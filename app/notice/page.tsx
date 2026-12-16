@@ -38,21 +38,28 @@ export default function NoticePage() {
               <span className="text-[11px] font-black text-amber-800 bg-white border border-amber-200 px-2.5 py-1 rounded-full">
                 혜택
               </span>
-              <time className="text-xs text-gray-400" dateTime="2026-12-16">2026. 12. 16.</time>
+              <time className="text-xs text-gray-400" dateTime="2026-12-17">2026. 12. 17.</time>
             </div>
             <h2 className="text-2xl font-black text-gray-900">
-              조합임원 검차 <span className="text-amber-600">선착순 5분 무료</span>
+              조합임원 검차 <span className="text-amber-600">상사별 1건 무료</span>
             </h2>
           </header>
+          {/*
+            2026-12-17 — "선착순 5분"에서 "상사별 1건(선착순 5개 상사)"으로 바꿨다.
+
+            사람 다섯으로 두면 한 상사가 다섯 대를 넣고 끝날 수 있어서, 써 보신 상사가
+            하나뿐으로 남는다. 한 상사당 한 대로 끊어야 다섯 상사가 한 번씩 써 본다.
+            바꾼 시점에 무료로 나간 건이 0건이라 이미 받은 약속을 깨지는 않는다.
+          */}
           <div className="px-7 py-6 space-y-4 text-sm text-gray-600 leading-relaxed">
             <p>
-              조합임원께 카비어 출장검차를 <strong className="font-bold text-gray-900">선착순 5분까지 무료</strong>로
-              제공해 드립니다. 선착순이 마감된 뒤에도 조합임원께는
+              조합임원께 카비어 출장검차를 <strong className="font-bold text-gray-900">상사당 1건 무료</strong>로
+              제공해 드립니다 (선착순 5개 상사). 자리가 마감된 뒤에도 조합임원께는
               <strong className="font-bold text-amber-600"> 차급과 관계없이 99,000원</strong>의 특가로 이용하실 수 있습니다.
             </p>
             <div className="rounded-xl border border-gray-200 overflow-hidden">
               <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-                <span className="font-bold text-gray-700">선착순 5분</span>
+                <span className="font-bold text-gray-700">상사별 1건 (선착순 5개 상사)</span>
                 <span className="font-black text-amber-600">무료</span>
               </div>
               <div className="px-4 py-3 flex items-center justify-between">
@@ -68,11 +75,13 @@ export default function NoticePage() {
               검차비는 차급과 관계없이 같지만,{" "}
               <strong className="font-bold text-gray-500">거리 할증은 그대로 붙습니다</strong>
               {" "}(평가사 기준 왕복 직선거리 50km 이상 +20,000원 / 100km 이상 +40,000원).
-              선착순 무료 건에는 할증도 받지 않습니다.
+              무료 건에는 할증도 받지 않습니다.
             </p>
             <p>
-              신청하실 때 <strong className="font-bold text-gray-900">&quot;조합임원입니다&quot;</strong>에 체크해 주세요.
-              남은 자리는 신청 화면에서 실시간으로 확인하실 수 있고, 접수 후 조합임원 여부를 확인드립니다.
+              신청하실 때 <strong className="font-bold text-gray-900">&quot;조합임원입니다&quot;</strong>에 체크하시고
+              <strong className="font-bold text-gray-900"> 사업자등록번호</strong>를 적어 주세요 — 무료가 상사당 1건이라
+              어느 상사인지 확인이 필요합니다. 남은 자리는 신청 화면에서 실시간으로 확인하실 수 있고,
+              접수 후 조합임원 여부를 확인드립니다.
             </p>
             {/*
               조합임원은 /dealer-inspection 으로 보낸다.
