@@ -36,7 +36,7 @@ export default function MypageSettingsPage() {
   */
   const [shopBizNo, setShopBizNo]     = useState('');
   const [shopStatus, setShopStatus]   = useState('none');
-  const [officeStatus, setOfficeStatus] = useState('none');
+  const [shopRole, setShopRole]       = useState('none');
   const [shopSaving, setShopSaving]   = useState(false);
   const [shopNotice, setShopNotice]   = useState('');
 
@@ -89,7 +89,7 @@ export default function MypageSettingsPage() {
         setCompanyName(data?.companyName ?? '');
         setShopBizNo(data?.shopBizNumber ?? '');
         setShopStatus(data?.shopStatus ?? 'none');
-        setOfficeStatus(data?.officeStatus ?? 'none');
+        setShopRole(data?.shopRole ?? 'none');
       })
       .catch(() => {});
   }, [status, user?.email]);
@@ -153,8 +153,8 @@ export default function MypageSettingsPage() {
       setShopStatus(data?.shopStatus ?? 'pending');
       setShopNotice(
         data?.hasManager
-          ? '신청이 올라갔습니다. 사무장님이 승인하시면 같은 상사 매물을 함께 보실 수 있어요.'
-          : '신청이 올라갔습니다. 아직 사무장님이 등록되지 않은 상사라 카비어가 확인해 드릴게요.',
+          ? '신청이 올라갔습니다. 대표님이 승인하시면 같은 상사 매물을 함께 보실 수 있어요.'
+          : '신청이 올라갔습니다. 아직 대표님이 등록되지 않은 상사라 카비어가 확인해 드릴게요.',
       );
     } catch (e: any) {
       alert(e?.message || '소속 신청에 실패했습니다. 잠시 후 다시 시도해주세요.');
@@ -302,13 +302,15 @@ export default function MypageSettingsPage() {
           <div className="rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-4 mt-1">
             <p className="text-xs font-bold text-gray-700 mb-1">소속 상사 승인</p>
             <p className="text-[11px] text-gray-400 mb-3 leading-relaxed">
-              사업자등록번호로 신청하시면 그 상사 사무장님이 승인합니다. 승인되신 뒤에야
+              사업자등록번호로 신청하시면 그 상사 대표님·사무장님이 승인합니다. 승인되신 뒤에야
               같은 상사 분들이 올린 매물을 함께 보고 관리하실 수 있어요.
             </p>
 
-            {officeStatus === 'approved' ? (
+            {shopRole === 'owner' || shopRole === 'manager' ? (
               <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5">
-                <p className="text-xs font-bold text-amber-800">사무장으로 승인되셨어요</p>
+                <p className="text-xs font-bold text-amber-800">
+                  {shopRole === 'owner' ? '상사 대표님으로 승인되셨어요' : '사무장님으로 지정되셨어요'}
+                </p>
                 <a href="/mypage/shop" className="text-[11px] text-amber-700 underline mt-0.5 inline-block">
                   우리 상사 소속 신청 보러 가기 →
                 </a>
@@ -342,13 +344,13 @@ export default function MypageSettingsPage() {
                       ✓ 소속이 승인됐어요. 같은 상사 매물을 함께 보실 수 있어요.
                     </span>
                   ) : shopStatus === 'pending' ? (
-                    <span className="text-amber-600">사무장님 승인을 기다리는 중이에요.</span>
+                    <span className="text-amber-600">대표님 승인을 기다리는 중이에요.</span>
                   ) : shopStatus === 'rejected' ? (
                     <span className="text-red-500">
                       승인이 거절됐어요. 번호를 확인하시고 다시 신청해 주세요.
                     </span>
                   ) : (
-                    <span className="text-gray-400">사무실에 계신 사무장님께 여쭤보시면 번호를 아세요.</span>
+                    <span className="text-gray-400">사무실에 계신 분께 여쭤보시면 번호를 아세요.</span>
                   )}
                 </p>
               </>

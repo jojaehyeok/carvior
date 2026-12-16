@@ -1,14 +1,15 @@
 'use client';
 
 /*
-  사무장이 보는 "우리 상사 소속 신청".
+  대표님·사무장님이 보는 "우리 상사 소속 신청".
 
   왜 이 화면이 필요한가 — 전에는 상호나 사업자번호가 같으면 같은 상사로 보고 매물을
   열어 줬다. 값이 같은 것과 그 상사 사람인 것은 다르고, 그러면 남의 상사 번호를 자기
   계정에 적은 사람에게도 그대로 열린다. 확인하는 사람이 있어야 한다.
 
-  그 사람이 사무장인 이유: 딜러는 상사에 소속된 경우가 많고 사무장은 사무실에 상주한다.
-  누가 우리 상사 사람인지는 사무실에 계신 분이 가장 잘 안다.
+  **대표님이 상사를 열고, 직원은 그 상사에 들어온다** — 카비어 비즈와 같은 뼈대다.
+  대표님이 늘 화면을 보고 계시지는 않아서, 사무실에 상주하는 분을 사무장으로 세우면
+  같이 승인하실 수 있다. 누가 우리 상사 사람인지는 사무실에 계신 분이 가장 잘 안다.
 
   ⚠ 상사 번호를 화면에서 보내지 않는다. 서버가 부르는 사람의 계정에서 읽는다 —
     번호를 보내게 두면 아무 번호나 적어 넣고 남의 상사 신청자 명단을 꺼내 볼 수 있다.
@@ -29,6 +30,7 @@ interface Applicant {
   companyName: string | null;
   dealerStatus: string;
   shopStatus: string;
+  shopRole: string;
   createdAt: string;
 }
 
@@ -48,6 +50,8 @@ export default function MypageShopPage() {
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  /** 내 자리 — 'owner' 면 사무장을 세울 수 있다. */
+  const [myRole, setMyRole] = useState('none');
 
   useEffect(() => {
     if (status === 'unauthenticated') router.push('/login');
@@ -60,7 +64,10 @@ export default function MypageShopPage() {
       const res = await fetch(`${API}/users/${user.id}/shop-applicants`);
       if (res.status === 401) { setDenied(true); return; }
       const data = await res.json();
-      setRows(Array.isArray(data) ? data : []);
+      const list: Applicant[] = Array.isArray(data) ? data : [];
+      setRows(list);
+      // 내 자리는 명단 안에 같이 들어 있다 — 따로 한 번 더 부르지 않는다.
+      setMyRole(list.find(r => String(r.id) === String(user.id))?.shopRole ?? 'none');
     } catch {
       /* 목록을 못 읽어도 화면은 열어 둔다 — 새로고침하면 된다 */
     } finally {
@@ -71,6 +78,27 @@ export default function MypageShopPage() {
   useEffect(() => {
     if (status === 'authenticated') void load();
   }, [status, load]);
+
+  /** 사무장을 세우거나 내린다 — 대표님만 보이는 버튼이다. */
+  const setRole = async (targetId: number, role: 'manager' | 'none') => {
+    if (!user?.id) return;
+    if (role === 'none' && !confirm('사무장에서 내리시겠습니까?')) return;
+    setBusyId(targetId);
+    try {
+      const res = await fetch(`${API}/users/${user.id}/set-shop-role`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetId, role }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.message ?? '');
+      await load();
+    } catch (e: any) {
+      alert(e?.message || '처리에 실패했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const review = async (targetId: number, action: 'approve' | 'reject') => {
     if (!user?.id) return;
@@ -102,10 +130,11 @@ export default function MypageShopPage() {
     return (
       <div className="min-h-screen bg-gray-50 px-5 py-10">
         <div className="max-w-lg mx-auto bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-8 text-center">
-          <p className="text-sm font-black text-gray-800 mb-2">사무장님만 보실 수 있어요</p>
+          <p className="text-sm font-black text-gray-800 mb-2">대표님·사무장님만 보실 수 있어요</p>
           <p className="text-xs text-gray-500 leading-relaxed mb-5">
             이 화면은 우리 상사로 들어온 소속 신청을 승인하는 자리예요.<br />
-            사무장으로 가입하신 뒤 카비어의 승인을 받으시면 열립니다.
+            상사 대표로 가입하신 뒤 카비어의 승인을 받으시면 열립니다.<br />
+            직원이시면 대표님께 사무장으로 세워 달라고 말씀해 주세요.
           </p>
           <Link href="/mypage/settings" className="text-xs font-bold text-violet-600 underline">
             계정 설정으로 돌아가기
@@ -127,6 +156,7 @@ export default function MypageShopPage() {
           <p className="text-xs text-gray-500 mt-1 leading-relaxed">
             승인하신 분만 같은 상사 매물을 함께 보고 관리하실 수 있어요.
             모르는 분이면 승인하지 마세요 — 승인하면 우리 상사 매물이 그분께 열립니다.
+            {myRole === 'owner' && ' 사무실에 상주하시는 분을 사무장으로 세우시면 같이 승인하실 수 있어요.'}
           </p>
         </div>
 
@@ -190,10 +220,31 @@ export default function MypageShopPage() {
                       <p className="text-[11px] text-gray-400 mt-0.5">{r.phone ?? r.email ?? '-'}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      {/* 자리를 먼저 보여 준다 — 누가 같이 승인하는지 한눈에 보여야 한다 */}
+                      {r.shopRole === 'owner' && (
+                        <span className="text-[10px] font-bold border rounded-full px-2 py-0.5 bg-violet-50 text-violet-700 border-violet-200">
+                          대표
+                        </span>
+                      )}
+                      {r.shopRole === 'manager' && (
+                        <span className="text-[10px] font-bold border rounded-full px-2 py-0.5 bg-amber-50 text-amber-700 border-amber-200">
+                          사무장
+                        </span>
+                      )}
                       <span className={`text-[10px] font-bold border rounded-full px-2 py-0.5 ${badge.cls}`}>
                         {badge.text}
                       </span>
-                      {r.shopStatus === 'approved' && (
+                      {/* 사무장 세우기·내리기는 대표님만. 대표님 자리는 못 바꾼다. */}
+                      {myRole === 'owner' && r.shopStatus === 'approved' && r.shopRole !== 'owner' && (
+                        <button
+                          onClick={() => setRole(r.id, r.shopRole === 'manager' ? 'none' : 'manager')}
+                          disabled={busyId === r.id}
+                          className="text-[11px] text-violet-600 underline disabled:opacity-50"
+                        >
+                          {r.shopRole === 'manager' ? '사무장 내리기' : '사무장 세우기'}
+                        </button>
+                      )}
+                      {r.shopStatus === 'approved' && r.shopRole !== 'owner' && (
                         <button
                           onClick={() => review(r.id, 'reject')}
                           disabled={busyId === r.id}
