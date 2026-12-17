@@ -138,7 +138,6 @@ export default function MypagePage() {
   const [togglingBuyerId, setTogglingBuyerId] = useState<number | null>(null);
   const [transportDateTime, setTransportDateTime] = useState<Record<number, string>>({});
   const [requestingTransportId, setRequestingTransportId] = useState<number | null>(null);
-  const [partnerAppStatus, setPartnerAppStatus] = useState<'pending' | 'approved' | 'rejected' | null>(null);
   const [listingModal, setListingModal] = useState<InspectionBooking | null>(null);
   const [listingForm, setListingForm] = useState({ price: '', contact: '' });
   const [listingSubmitting, setListingSubmitting] = useState(false);
@@ -193,11 +192,10 @@ export default function MypagePage() {
         }
         setBookings(Array.from(merged.values()));
 
-        const pRes = await fetch(`${API}/external/partner-applications/by-phone?phone=${encodeURIComponent(u.phone)}`);
-        if (pRes.ok) {
-          const app = await pRes.json();
-          setPartnerAppStatus(app?.status ?? null);
-        }
+        /*
+          발주사 신청 상태는 더 안 읽는다 — 파트너패널 버튼을 뺐으니 쓸 데가 없다
+          (2026-12-17). 마이페이지가 뜰 때마다 도는 요청이라 같이 치운다.
+        */
       } catch {
         setBookings([]);
       }
@@ -568,44 +566,20 @@ export default function MypagePage() {
         )}
 
         {/*
-          업무 공간 — 파트너패널과 카비어 비즈를 한 상자에 담는다.
+          업무 공간 — 카비어 비즈로 들어가는 자리.
 
-          따로 떨어진 버튼 두 개로 두었더니 같은 걸 두 번 넣은 것처럼 보였다.
-          실제로는 쓰는 사람도 하는 일도 다르다:
-           · 파트너패널 — 카비어에 검차를 "의뢰하는" 발주사용. 우리 회사 의뢰 건 조회,
-             계약정보 기록, 완료 알림. 실체는 관리자 대시보드의 발주사 계정이다.
-           · 카비어 비즈 — 상사 "내부" 전산. 출퇴근·정산·매물·상담.
-             2026-12-15부터 검차 관리가 들어가서, 상사 직원은 여기서 바로 검차를
-             맡기고 배정·리포트까지 본다. 비즈를 쓰는 분에게는 파트너패널이 필요 없다.
-          서버도 DB도 다르다. 그래서 합치지 않고 한 상자에 나란히 둔다.
+          파트너패널 버튼은 뺐다(2026-12-17). 같은 상자에 나란히 두었더니 상사 분들이
+          어느 쪽으로 들어가야 하는지부터 고르셔야 했는데, 실은 고를 일이 아니다 —
+          비즈에 검차 관리가 들어간 뒤로 상사 직원이 할 일(맡기고, 배정 보고, 리포트
+          받고)은 전부 비즈에서 된다. 파트너패널은 관리자 대시보드의 발주사 계정이라
+          화면 말투도 운영자 쪽이다.
+
+          길 자체를 막은 것은 아니다 — /marketing/partner-panel 과 /admin/login 은
+          그대로 있다. 마이페이지에서 권하지 않을 뿐이다.
         */}
         <div className="mt-3 rounded-2xl border border-gray-200 bg-white p-3">
           <p className="text-[11px] font-black text-gray-400 mb-2 px-0.5">업무 공간</p>
           <div className="flex gap-2">
-            {partnerAppStatus === 'approved' ? (
-              <a
-                href="https://carvior.store/admin/login"
-                target="_blank" rel="noreferrer"
-                className="flex-1 flex flex-col items-center justify-center gap-0.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 hover:bg-emerald-100 transition-colors"
-              >
-                <span>🔑 파트너패널</span>
-                <span className="text-[10px] font-medium text-emerald-600">검차 의뢰 관리</span>
-              </a>
-            ) : partnerAppStatus === 'pending' ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-0.5 text-xs font-bold text-gray-400 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5">
-                <span>🔑 파트너패널</span>
-                <span className="text-[10px] font-medium text-gray-400">신청 확인 중</span>
-              </div>
-            ) : (
-              <Link
-                href="/marketing/partner-panel"
-                className="flex-1 flex flex-col items-center justify-center gap-0.5 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl px-3 py-2.5 hover:border-gray-300 hover:bg-gray-50 transition-colors"
-              >
-                <span>🔑 파트너패널</span>
-                <span className="text-[10px] font-medium text-gray-400">검차 의뢰 관리</span>
-              </Link>
-            )}
-
             {/* 소속이 등록된 상사와 맞으면 다시 로그인하지 않고 바로 들어간다 */}
             <button
               type="button"
