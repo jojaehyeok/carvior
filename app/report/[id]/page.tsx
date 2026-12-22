@@ -7,6 +7,7 @@ import lgZoom from "lightgallery/plugins/zoom";
 import type { LightGallery as LgInstance } from "lightgallery/lightgallery";
 import { bust, sized, SLIDE_W, THUMB_W } from "@/lib/reportImage";
 import { buildPhotoIndex } from "@/lib/reportPhotos";
+import { attachHoverZoom, supportsHoverZoom, type HoverZoom } from "@/lib/hoverZoom";
 import "lightgallery/css/lightgallery.css";
 import "lightgallery/css/lg-zoom.css";
 import html2canvas from "html2canvas";
@@ -477,9 +478,16 @@ const ReportGallery = memo(function ReportGallery({
 }) {
   const indexRef = useRef(0);
   const observerRef = useRef<MutationObserver | null>(null);
+  const lensRef = useRef<HoverZoom | null>(null);
   // 최신 items 를 렌더 없이 들고 있는다 — 아래 감시자는 한 번만 달고 계속 쓴다.
   const itemsRef = useRef(items);
   itemsRef.current = items;
+
+  /** 지금 보고 있는 슬라이드의 <img>. 없으면 null. */
+  const currentImage = useCallback(
+    () => document.querySelector<HTMLImageElement>('.lg-outer .lg-current .lg-image'),
+    [],
+  );
 
   /*
     확대하는 순간에만 원본으로 갈아끼운다.
@@ -503,6 +511,11 @@ const ReportGallery = memo(function ReportGallery({
     if (img.getAttribute('src') !== want) img.setAttribute('src', want);
   }, []);
 
+  /** 돋보기가 쓸 원본을 지금 장에 맞춘다. */
+  const syncLens = useCallback(() => {
+    lensRef.current?.setSource(itemsRef.current[indexRef.current]?.downloadUrl ?? null);
+  }, []);
+
   const watchZoom = useCallback(() => {
     const outer = document.querySelector<HTMLElement>('.lg-outer');
     if (!outer) return;
@@ -510,13 +523,36 @@ const ReportGallery = memo(function ReportGallery({
     const mo = new MutationObserver(syncZoomSrc);
     mo.observe(outer, { attributes: true, attributeFilter: ['class'] });
     observerRef.current = mo;
-  }, [syncZoomSrc]);
+
+    /*
+      마우스가 있는 기기에만 돋보기를 단다.
+
+      손가락에는 "올린다" 가 없다. 휴대폰에서는 핀치·더블탭이 맞는 손이고 그건
+      lightGallery 가 이미 해 준다 — 여기서 또 끼어들면 두 확대가 서로 싸운다.
+    */
+    if (!supportsHoverZoom()) return;
+    lensRef.current?.destroy();
+    lensRef.current = attachHoverZoom(
+      outer,
+      currentImage,
+      // 이미 확대 중이면 쉰다. 둘이 같이 그리면 화면이 떨린다.
+      () => outer.classList.contains('lg-zoomed'),
+    );
+    syncLens();
+  }, [syncZoomSrc, syncLens, currentImage]);
+
+  const teardown = useCallback(() => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+    lensRef.current?.destroy();
+    lensRef.current = null;
+  }, []);
 
   /*
     갤러리를 안 닫고 화면을 떠나는 경우(뒤로가기·언어 바꾸기)에도 감시자를 끊는다.
     onAfterClose 만 믿으면 그 길로 샐 수 있다.
   */
-  useEffect(() => () => observerRef.current?.disconnect(), []);
+  useEffect(() => teardown, [teardown]);
 
   // 사진이 한 장도 없으면 올리지 않는다 — dynamicEl 이 비면 lightGallery 가 초기화에서 멈춘다.
   if (items.length === 0) return null;
@@ -543,11 +579,9 @@ const ReportGallery = memo(function ReportGallery({
         indexRef.current = detail.index;
         // 넘기면 확대가 풀린다 — 새 장이 원본을 물고 있지 않게 한 번 맞춰 준다.
         syncZoomSrc();
+        syncLens();
       }}
-      onAfterClose={() => {
-        observerRef.current?.disconnect();
-        observerRef.current = null;
-      }}
+      onAfterClose={teardown}
     />
   );
 });
@@ -838,7 +872,11 @@ export default function PublicReportPage() {
           핀치·더블탭 확대는 전부터 있었는데 아무도 몰랐다. 눌러 볼 것이 없으면
           있는 기능도 없는 것과 같다. 확대하는 순간 CSS 가 이 줄을 감춘다.
         */
-        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2295 두 번 누르면 확대</p>`,
+        subHtml:
+          `<p>${escapeHtml(p.label)}</p>` +
+          // 안내 문구는 기기마다 다르다 — 보이는 쪽은 CSS 가 고른다.
+          `<p class="rz-hint rz-hint-touch">\u2295 두 번 누르면 확대</p>` +
+          `<p class="rz-hint rz-hint-mouse">\u2295 마우스를 올리면 확대</p>`,
       })),
     [allPhotos],
   );
