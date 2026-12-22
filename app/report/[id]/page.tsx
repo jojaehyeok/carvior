@@ -454,6 +454,20 @@ function DamageChecker({
 // 부모가 아무리 렌더돼도 이쪽은 가만히 있는다.
 const LG_PLUGINS = [lgZoom];
 
+/*
+  캡션은 lightGallery 가 **HTML 로** 꽂는다(subHtml).
+
+  분류 이름은 우리가 적은 글자라 지금은 탈이 없지만, 여기로 들어오는 글자가 나중에
+  리포트 자료에서 오게 되면 그대로 태그가 된다. 들어가는 자리에서 막아 둔다.
+*/
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 const ReportGallery = memo(function ReportGallery({
   items,
   onReady,
@@ -461,6 +475,49 @@ const ReportGallery = memo(function ReportGallery({
   items: { src: string; downloadUrl: string; alt: string; subHtml: string }[];
   onReady: (instance: LgInstance) => void;
 }) {
+  const indexRef = useRef(0);
+  const observerRef = useRef<MutationObserver | null>(null);
+  // 최신 items 를 렌더 없이 들고 있는다 — 아래 감시자는 한 번만 달고 계속 쓴다.
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
+  /*
+    확대하는 순간에만 원본으로 갈아끼운다.
+
+    슬라이드는 평소 1080px 을 쓴다(가볍고 빨리 뜬다). 그런데 거기서 확대하면 1080px
+    을 늘리는 것이라 뿌옇다. 확대한 **그 한 장만** 원본으로 바꾸면 선명해지면서도,
+    100장을 넘겨 보는 동안 원본이 쌓이지는 않는다.
+
+    lightGallery 가 확대 중일 때 바깥 상자에 `lg-zoomed` 를 붙인다 — 그 글자만
+    보고 움직인다. 내부 함수를 부르지 않으니 버전이 올라가도 덜 깨진다.
+  */
+  const syncZoomSrc = useCallback(() => {
+    const outer = document.querySelector<HTMLElement>('.lg-outer');
+    if (!outer) return;
+    const img = outer.querySelector<HTMLImageElement>('.lg-current .lg-image');
+    const item = itemsRef.current[indexRef.current];
+    if (!img || !item) return;
+
+    const want = outer.classList.contains('lg-zoomed') ? item.downloadUrl : item.src;
+    // 같은 주소를 다시 넣으면 브라우저가 한 번 더 받으러 간다.
+    if (img.getAttribute('src') !== want) img.setAttribute('src', want);
+  }, []);
+
+  const watchZoom = useCallback(() => {
+    const outer = document.querySelector<HTMLElement>('.lg-outer');
+    if (!outer) return;
+    observerRef.current?.disconnect();
+    const mo = new MutationObserver(syncZoomSrc);
+    mo.observe(outer, { attributes: true, attributeFilter: ['class'] });
+    observerRef.current = mo;
+  }, [syncZoomSrc]);
+
+  /*
+    갤러리를 안 닫고 화면을 떠나는 경우(뒤로가기·언어 바꾸기)에도 감시자를 끊는다.
+    onAfterClose 만 믿으면 그 길로 샐 수 있다.
+  */
+  useEffect(() => () => observerRef.current?.disconnect(), []);
+
   // 사진이 한 장도 없으면 올리지 않는다 — dynamicEl 이 비면 lightGallery 가 초기화에서 멈춘다.
   if (items.length === 0) return null;
 
@@ -481,6 +538,16 @@ const ReportGallery = memo(function ReportGallery({
       */
       preload={1}
       onInit={(detail) => onReady(detail.instance)}
+      onAfterOpen={watchZoom}
+      onAfterSlide={(detail) => {
+        indexRef.current = detail.index;
+        // 넘기면 확대가 풀린다 — 새 장이 원본을 물고 있지 않게 한 번 맞춰 준다.
+        syncZoomSrc();
+      }}
+      onAfterClose={() => {
+        observerRef.current?.disconnect();
+        observerRef.current = null;
+      }}
     />
   );
 });
@@ -770,7 +837,19 @@ export default function PublicReportPage() {
     원본은 "원본 받기" 로만 내려간다 — 보는 것과 받는 것을 가른다.
   */
   const dynamicEl = useMemo(
-    () => allPhotos.map((p) => ({ src: sized(p.url, SLIDE_W, 80), downloadUrl: p.url, alt: p.label, subHtml: `<p>${p.label}</p>` })),
+    () =>
+      allPhotos.map((p) => ({
+        src: sized(p.url, SLIDE_W, 80),
+        downloadUrl: p.url,
+        alt: p.label,
+        /*
+          확대가 된다는 걸 적어 준다.
+
+          핀치·더블탭 확대는 전부터 있었는데 아무도 몰랐다. 눌러 볼 것이 없으면
+          있는 기능도 없는 것과 같다. 확대하는 순간 CSS 가 이 줄을 감춘다.
+        */
+        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2295 두 번 누르면 확대</p>`,
+      })),
     [allPhotos],
   );
 

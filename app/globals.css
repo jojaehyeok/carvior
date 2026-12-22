@@ -24,3 +24,19 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* ─── 리포트 사진 갤러리 ─────────────────────────────────────────────────────
+   "두 번 누르면 확대" 안내 띠.
+
+   핀치·더블탭 확대는 전부터 있었는데 눌러 볼 것이 없어서 아무도 몰랐다.
+   확대하는 순간 lightGallery 가 바깥 상자에 lg-zoomed 를 붙인다 — 그때는
+   안내를 감춘다. 다 알고 확대한 사람에게 계속 알려 줄 이유가 없다. */
+.lg-sub-html .rz-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.lg-outer.lg-zoomed .lg-sub-html .rz-hint {
+  display: none;
+}
