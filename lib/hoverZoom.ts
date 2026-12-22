@@ -108,11 +108,15 @@ export function planHoverZoom(args: {
   const zoom = clamp(args.zoom ?? DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM);
 
   // ── 1. 확대창을 어느 쪽에 둘까 ─────────────────────────────────────────────
-  // 가로 사진을 16:9 화면에 띄우면 좌우에 빈 자리가 남는다. 넓은 쪽을 쓴다.
+  // 가로 사진을 16:9 화면에 띄우면 좌우에 빈 자리가 남는다.
+  //
+  // **오른쪽을 먼저 쓴다.** 넓은 쪽을 고르게 했더니 사진이 조금만 왼쪽으로 치우쳐도
+  // 확대창이 왼쪽으로 넘어갔다 — 볼 때마다 자리가 바뀌면 눈이 따라가지 못한다.
+  // 오른쪽에 들어갈 자리가 없을 때만 왼쪽으로 넘긴다.
   const roomRight = viewport.width - (image.left + image.width) - GAP * 2;
   const roomLeft = image.left - GAP * 2;
-  const putRight = roomRight >= roomLeft;
-  const room = Math.max(roomRight, roomLeft);
+  const putRight = roomRight >= PANEL_MIN || roomRight >= roomLeft;
+  const room = putRight ? roomRight : roomLeft;
 
   // 세로로도 넘치면 안 된다.
   const roomTall = viewport.height - TOP_SAFE - GAP;
