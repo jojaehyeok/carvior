@@ -16,11 +16,30 @@ export interface FlatPhoto {
   label: string;
 }
 
+/** 갤러리 위쪽 분류 띠 한 칸 */
+export interface PhotoGroup {
+  /** doc:registration / check:leak / cat:exterior 같은 id */
+  id: string;
+  /** 사람이 읽는 분류 이름 */
+  label: string;
+  /** 이 분류 첫 장의 전체 번호 */
+  start: number;
+  /** 이 분류에 든 사진 수 */
+  count: number;
+}
+
 export interface PhotoIndex {
   /** 갤러리에 넘길 사진 전체, 화면 차례대로 */
   flat: FlatPhoto[];
   /** 분류 id → 그 분류 첫 장의 전체 번호 */
   offset: Record<string, number>;
+  /**
+   * 갤러리 위쪽 분류 띠에 깔 목록 — **사진이 한 장이라도 있는 분류만**.
+   *
+   * offset 은 빈 분류에도 자리를 적어 두지만(번호가 밀리면 안 되니까), 띠에는
+   * 빈 칸을 올리지 않는다. 눌러도 갈 데가 없는 칸은 고장 난 것처럼 보인다.
+   */
+  groups: PhotoGroup[];
 }
 
 /** 확인사항 사진의 분류 — 화면에 그려지는 차례와 같아야 한다. */
@@ -46,20 +65,39 @@ export function buildPhotoIndex(
 ): PhotoIndex {
   const flat: FlatPhoto[] = [];
   const offset: Record<string, number> = {};
+  const groups: PhotoGroup[] = [];
 
   const push = (groupId: string, urls: string[] | undefined, label: string) => {
     // 빈 분류에도 자리를 적어 둔다. 안 적으면 그 분류를 가리키는 쪽이 undefined 를
     // 받아 0번(첫 사진)을 열게 된다 — 조용히 틀리는 쪽이라 더 나쁘다.
-    offset[groupId] = flat.length;
+    const start = flat.length;
+    offset[groupId] = start;
     for (const url of urls ?? []) {
       // 빈 주소는 자리만 차지하고 빈칸으로 뜬다. 세지 않는다.
       if (url) flat.push({ url, label });
     }
+    const count = flat.length - start;
+    if (count > 0) groups.push({ id: groupId, label, start, count });
   };
 
   for (const key of docKeys) push(`doc:${key}`, images?.[key], labelOf(key));
   for (const key of CHECK_PHOTO_KEYS) push(`check:${key}`, checklistPhotos?.[key], labelOf(key));
   for (const key of categoryKeys) push(`cat:${key}`, images?.[key], labelOf(key));
 
-  return { flat, offset };
+  return { flat, offset, groups };
+}
+
+/**
+ * 지금 보는 사진이 어느 분류인지 — 분류 띠에서 켜 둘 칸을 고른다.
+ *
+ * groups 는 start 오름차순이다. 뒤에서부터 훑어 start <= index 인 첫 칸을 쓴다.
+ * 못 찾으면(번호가 범위를 벗어나면) -1 — 그때는 아무 칸도 켜지 않는다.
+ */
+export function groupIndexOfPhoto(groups: readonly PhotoGroup[], index: number): number {
+  if (index < 0) return -1;
+  for (let i = groups.length - 1; i >= 0; i -= 1) {
+    const g = groups[i];
+    if (index >= g.start && index < g.start + g.count) return i;
+  }
+  return -1;
 }

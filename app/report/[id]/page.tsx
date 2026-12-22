@@ -2,12 +2,15 @@
 
 import { useParams, useSearchParams } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import LightGallery from "lightgallery/react";
 import lgZoom from "lightgallery/plugins/zoom";
 import lgThumbnail from "lightgallery/plugins/thumbnail";
 import type { LightGallery as LgInstance } from "lightgallery/lightgallery";
 import { bust, sized, THUMB_W } from "@/lib/reportImage";
-import { buildPhotoIndex } from "@/lib/reportPhotos";
+import { buildPhotoIndex, groupIndexOfPhoto } from "@/lib/reportPhotos";
+import type { PhotoGroup } from "@/lib/reportPhotos";
+import { attachHoverZoom, supportsHoverZoom } from "@/lib/hoverZoom";
 import "lightgallery/css/lightgallery.css";
 import "lightgallery/css/lg-zoom.css";
 import "lightgallery/css/lg-thumbnail.css";
@@ -470,12 +473,72 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
+/*
+  갤러리 맨 위 분류 띠.
+
+  116장을 한 줄로 세워 놓으면 "하부 사진" 을 보려고 화살표를 예순 번 눌러야 한다.
+  분류 이름을 누르면 그 분류 첫 장으로 바로 뛴다.
+
+  lightGallery 가 만든 DOM 안에 React 로 끼워 넣지 않는다 — 그쪽은 lightGallery 가
+  제 마음대로 지웠다 만들었다 하는 자리라, React 가 같은 자리를 건드리면 둘이 싸운다.
+  body 에 포털로 따로 띄우고 z-index 로 위에 올린다.
+
+  띠 자체는 클릭을 받지 않는다(pointer-events:none). 칸만 받는다. 그래야 분류 이름
+  사이 빈 자리를 눌렀을 때 뒤에 있는 갤러리가 그대로 반응한다.
+*/
+const GalleryTabs = memo(function GalleryTabs({
+  groups,
+  activeIndex,
+  onPick,
+}: {
+  groups: PhotoGroup[];
+  activeIndex: number;
+  onPick: (start: number) => void;
+}) {
+  const barRef = useRef<HTMLDivElement | null>(null);
+
+  // 켜진 칸이 띠 밖으로 밀려나 있으면 끌어다 보여 준다. 화살표로 넘기다 보면
+  // 분류가 바뀌는데, 그때 켜진 칸이 안 보이면 지금 어디인지 알 수가 없다.
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const active = bar.querySelector<HTMLElement>('[data-active="1"]');
+    active?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [activeIndex]);
+
+  if (groups.length < 2) return null;
+
+  return createPortal(
+    <div className="rz-tabs" ref={barRef}>
+      {groups.map((g, i) => (
+        <button
+          key={g.id}
+          type="button"
+          data-active={i === activeIndex ? "1" : "0"}
+          onClick={() => onPick(g.start)}
+          className="rz-tab"
+        >
+          {g.label}
+          <span className="rz-tab-count">{g.count}</span>
+        </button>
+      ))}
+    </div>,
+    document.body,
+  );
+});
+
 const ReportGallery = memo(function ReportGallery({
   items,
   onReady,
+  onOpen,
+  onClose,
+  onSlide,
 }: {
   items: { src: string; thumb: string; alt: string; subHtml: string }[];
   onReady: (instance: LgInstance) => void;
+  onOpen: () => void;
+  onClose: () => void;
+  onSlide: (index: number) => void;
 }) {
   // 사진이 한 장도 없으면 올리지 않는다 — dynamicEl 이 비면 lightGallery 가 초기화에서 멈춘다.
   if (items.length === 0) return null;
@@ -518,7 +581,18 @@ const ReportGallery = memo(function ReportGallery({
         닫기는 ✕ 버튼·Esc·(폰에서) 아래로 밀기로 그대로 된다.
       */
       closeOnTap={false}
+      /*
+        오른쪽 위 돋보기(원본 크기) 버튼을 내린다.
+
+        그 버튼이 하는 일은 사진을 두 번 누르는 것과 **똑같다**. PC 에서는 커서만
+        대면 확대되고, 폰에서는 두 번 누르기·핀치가 있다. 같은 일을 하는 단추를
+        도구막대에 하나 더 둘 이유가 없다.
+      */
+      actualSize={false}
       onInit={(detail) => onReady(detail.instance)}
+      onAfterOpen={onOpen}
+      onAfterClose={onClose}
+      onAfterSlide={(detail) => onSlide(detail.index)}
     />
   );
 });
@@ -779,7 +853,7 @@ export default function PublicReportPage() {
     [lang],
   );
 
-  const { flat: allPhotos, offset: photoOffset } = useMemo(
+  const { flat: allPhotos, offset: photoOffset, groups: photoGroups } = useMemo(
     () =>
       buildPhotoIndex(
         data?.images,
@@ -821,7 +895,7 @@ export default function PublicReportPage() {
           핀치·더블탭 확대는 전부터 있었는데 아무도 몰랐다. 눌러 볼 것이 없으면
           있는 기능도 없는 것과 같다. 확대하는 순간 CSS 가 이 줄을 감춘다.
         */
-        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2295 두 번 누르면 확대</p>`,
+        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2295 커서를 대거나 두 번 누르면 확대</p>`,
       })),
     [allPhotos],
   );
@@ -842,6 +916,44 @@ export default function PublicReportPage() {
     // 사진이 하나도 없으면 갤러리 자체가 안 올라간다 — 그때는 조용히 아무 일도 안 한다.
     lgRef.current?.openGallery(index);
   }, []);
+
+  /*
+    갤러리가 열려 있는지, 지금 몇 번째 사진인지.
+
+    분류 띠를 그리는 데만 쓴다. lightGallery 안쪽을 들여다보는 대신 그쪽이 알려
+    주는 때(onAfterOpen / onAfterSlide / onAfterClose)만 받아 적는다.
+
+    ⚠ 이 state 가 바뀌면 이 화면이 다시 그려진다. 그래도 <ReportGallery> 는 memo 라
+      그대로 있는다 — 아래 세 콜백이 전부 useCallback 으로 고정돼 있어 props 가
+      글자 그대로 같기 때문이다. 하나라도 매 렌더마다 새로 만들면 갤러리가 열린 채
+      통째로 무너진다.
+  */
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const handleGalleryOpen = useCallback(() => setGalleryOpen(true), []);
+  const handleGalleryClose = useCallback(() => setGalleryOpen(false), []);
+  const handleGallerySlide = useCallback((index: number) => setGalleryIndex(index), []);
+
+  const activeGroup = useMemo(
+    () => groupIndexOfPhoto(photoGroups, galleryIndex),
+    [photoGroups, galleryIndex],
+  );
+
+  const goToGroup = useCallback((start: number) => {
+    lgRef.current?.slide(start);
+  }, []);
+
+  /*
+    커서를 대면 그 자리가 확대되는 덮개 — PC 에서만.
+
+    갤러리가 열려 있는 동안에만 켠다. 닫히면 돌려받은 함수로 끈다(리스너도 덮개도
+    같이 사라진다). 사진은 읽기만 하고 건드리지 않는다 — 자세한 내용은 lib/hoverZoom.ts.
+  */
+  useEffect(() => {
+    if (!galleryOpen) return;
+    if (!supportsHoverZoom()) return;
+    return attachHoverZoom();
+  }, [galleryOpen]);
 
   if (loading) {
     return (
@@ -1228,7 +1340,16 @@ export default function PublicReportPage() {
       </div>
 
       {/* 사진 갤러리 — 리포트 전체에 하나. dynamic 모드라 이 자리에는 아무것도 안 그려진다. */}
-      <ReportGallery items={dynamicEl} onReady={handleGalleryReady} />
+      <ReportGallery
+        items={dynamicEl}
+        onReady={handleGalleryReady}
+        onOpen={handleGalleryOpen}
+        onClose={handleGalleryClose}
+        onSlide={handleGallerySlide}
+      />
+      {galleryOpen && (
+        <GalleryTabs groups={photoGroups} activeIndex={activeGroup} onPick={goToGroup} />
+      )}
 
       {/* 푸터 */}
       <div className="mt-8 text-xs text-center text-gray-400">
