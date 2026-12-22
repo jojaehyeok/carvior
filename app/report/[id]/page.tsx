@@ -773,27 +773,17 @@ export default function PublicReportPage() {
     return () => controller.abort();
   }, [id, lang]);
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-4">
-        <div className="w-10 h-10 border-4 border-blue-500 rounded-full border-t-transparent animate-spin" />
-        <p className="text-sm text-gray-500">{t("loading", lang)}</p>
-      </div>
-    );
-  }
+  /*
+    🚨 아래 훅들은 **반드시 early return 위**에 있어야 한다.
 
-  if (error || !data) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-2">
-        <p className="text-2xl">😥</p>
-        <p className="text-gray-600">{t("notFound", lang)}</p>
-      </div>
-    );
-  }
+    처음에 이걸 아래(데이터를 받은 뒤)에 뒀다가 리포트가 통째로 안 열렸다.
+    로딩 중에는 `if (loading) return` 으로 빠져나가 훅이 하나도 안 불리고,
+    자료가 도착한 렌더에서 갑자기 일곱 개가 불린다 — React 는 렌더마다 훅 개수가
+    같아야 해서 그 자리에서 던지고, 화면에는 app/error.tsx 의 "Something went
+    wrong!" 만 뜬다. tsc 도 빌드도 안 잡아 준다.
 
-  const { dealerName, driverName, driverPhotoUrl, driverCompletedCount, car_info, evaluation, car_status, damages: rawDamages, images, checklistPhotos, isConsumerBooking, evaluationOk, engineNoiseVideoUrl, videoUrls } = data;
-  const allIssueVideos = [...(videoUrls ?? []), ...(engineNoiseVideoUrl ? [engineNoiseVideoUrl] : [])];
-
+    그래서 data 가 아직 없을 수 있다 — `data?.` 로 읽는다.
+  */
   /*
     리포트 사진 전체를 한 갤러리로 묶는다.
 
@@ -821,13 +811,13 @@ export default function PublicReportPage() {
   const { flat: allPhotos, offset: photoOffset } = useMemo(
     () =>
       buildPhotoIndex(
-        images,
-        checklistPhotos,
+        data?.images,
+        data?.checklistPhotos,
         visibleDocImages.map((d) => d.key),
         IMAGE_CATEGORIES.map((c) => c.key),
         photoLabel,
       ),
-    [images, checklistPhotos, visibleDocImages, photoLabel],
+    [data?.images, data?.checklistPhotos, visibleDocImages, photoLabel],
   );
 
   /*
@@ -869,6 +859,28 @@ export default function PublicReportPage() {
     // 사진이 하나도 없으면 갤러리 자체가 안 올라간다 — 그때는 조용히 아무 일도 안 한다.
     lgRef.current?.openGallery(index);
   }, []);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4">
+        <div className="w-10 h-10 border-4 border-blue-500 rounded-full border-t-transparent animate-spin" />
+        <p className="text-sm text-gray-500">{t("loading", lang)}</p>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen gap-2">
+        <p className="text-2xl">😥</p>
+        <p className="text-gray-600">{t("notFound", lang)}</p>
+      </div>
+    );
+  }
+
+  const { dealerName, driverName, driverPhotoUrl, driverCompletedCount, car_info, evaluation, car_status, damages: rawDamages, images, checklistPhotos, isConsumerBooking, evaluationOk, engineNoiseVideoUrl, videoUrls } = data;
+  const allIssueVideos = [...(videoUrls ?? []), ...(engineNoiseVideoUrl ? [engineNoiseVideoUrl] : [])];
+
   // 검차일(년월일) — 서버가 UTC로 돌아서 한국시간으로 맞춰 찍는다
   const inspectedRaw = data.firstCompletedAt || data.completedAt;
   const inspectedDate = inspectedRaw
