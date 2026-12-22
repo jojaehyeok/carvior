@@ -5,6 +5,7 @@
 // 그대로 묶어서 보여준다. 탭을 누르면 그 섹션으로 스크롤하고, 스크롤하면 탭이 따라온다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { sized } from '@/lib/reportImage';
 
 // 진단사 앱의 사진 카테고리를 매물 화면에서 보여줄 탭으로 묶는다.
 // 헤이딜러는 실내/외부/하부/고지사항 4탭인데, 카비어는 엔진룸·옵션도 따로 찍으므로
@@ -147,11 +148,19 @@ export default function PhotoGallery({ photos, noticeRows, open, onClose, title 
 
               {s.items.map((p, i) => (
                 <div key={`${p.url}-${i}`} className="mb-3">
+                  {/*
+                    원본이 아니라 화면 폭(최대 672px)에 맞춘 것을 받는다.
+
+                    전에는 원본을 그대로 세로로 쌓았다. 파일 크기는 작아 보여도
+                    브라우저가 메모리에 푸는 비트맵은 한 장에 7MB 가 넘고, 100장짜리
+                    매물이면 그것만으로 700MB 다. 2배 밀도까지 보고 1080px 로 받는다.
+                  */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={p.url}
+                    src={sized(p.url, 1080, 78)}
                     alt={p.label}
                     loading="lazy"
+                    decoding="async"
                     className="w-full rounded-lg bg-gray-100"
                   />
                   <p className="text-[11px] text-gray-400 mt-1">{p.label}</p>

@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 
 import { buildDiagRows, buildDiagSections } from '@/lib/inspectionSummary';
+import { sized } from '@/lib/reportImage';
 import AuctionAccessGate from '@/components/AuctionAccessGate';
 import PhotoGallery from '@/components/PhotoGallery';
 import Car360Viewer from '@/components/Car360Viewer';
@@ -267,7 +268,8 @@ function AuctionDetailContent() {
             <div className="relative aspect-[4/3] bg-gray-50 overflow-hidden border border-gray-100">
               {hasPhotos && photos[activePhoto]?.url ? (
                 <img
-                  src={photos[activePhoto].url}
+                  // 대표 사진 — 원본 말고 화면 폭에 맞춘 것. 크게 볼 때는 라이트박스가 원본을 받는다.
+                  src={sized(photos[activePhoto].url, 1080, 78)}
                   alt={photos[activePhoto].label}
                   className="w-full h-full object-cover cursor-zoom-in"
                   onClick={() => { setLbIdx(activePhoto); setLbZoom(1); setLbRot(0); setLightbox(true); }}
@@ -348,7 +350,8 @@ function AuctionDetailContent() {
                       activePhoto === i ? 'border-black' : 'border-transparent hover:border-gray-300'
                     }`}
                   >
-                    <img src={p.url} alt={p.label} className="w-full h-full object-cover" />
+                    {/* 90×60 칸에 원본을 넣을 이유가 없다 — 3배 밀도까지 보고 256px */}
+                    <img src={sized(p.url, 256)} alt={p.label} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   </button>
                 ))}
                 {photos.filter(p => p.url).length > 9 && (
@@ -357,7 +360,7 @@ function AuctionDetailContent() {
                     className="relative shrink-0 w-[90px] h-[60px] overflow-hidden border-2 border-transparent hover:border-gray-300 transition-all"
                   >
                     {photos.filter(p => p.url)[9]?.url && (
-                      <img src={photos.filter(p => p.url)[9].url} alt="more" className="w-full h-full object-cover" />
+                      <img src={sized(photos.filter(p => p.url)[9].url, 256)} alt="more" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                     )}
                     <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center">
                       <span className="text-white text-xs font-black">+ {photos.filter(p => p.url).length - 9}</span>
@@ -712,7 +715,7 @@ function AuctionDetailContent() {
               {photos.map((p, i) => (
                 <button key={i} onClick={() => { setLbIdx(i); setLbZoom(1); setLbRot(0); }}
                   className={`shrink-0 w-16 h-11 rounded overflow-hidden border-2 transition-all ${lbIdx === i ? 'border-white' : 'border-transparent opacity-50 hover:opacity-80'}`}>
-                  {p.url && <img src={p.url} alt={p.label} className="w-full h-full object-cover" />}
+                  {p.url && <img src={sized(p.url, 256)} alt={p.label} loading="lazy" decoding="async" className="w-full h-full object-cover" />}
                 </button>
               ))}
             </div>
