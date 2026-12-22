@@ -10,7 +10,8 @@ import type { LightGallery as LgInstance } from "lightgallery/lightgallery";
 import { bust, sized, THUMB_W } from "@/lib/reportImage";
 import { buildPhotoIndex, groupIndexOfPhoto } from "@/lib/reportPhotos";
 import type { PhotoGroup } from "@/lib/reportPhotos";
-import { attachHoverZoom, supportsHoverZoom } from "@/lib/hoverZoom";
+import { attachHoverZoom, supportsHoverZoom, watchLoupeToggle } from "@/lib/hoverZoom";
+import { watchGalleryDownload } from "@/lib/downloadPhoto";
 import "lightgallery/css/lightgallery.css";
 import "lightgallery/css/lg-zoom.css";
 import "lightgallery/css/lg-thumbnail.css";
@@ -488,12 +489,19 @@ function escapeHtml(text: string): string {
 */
 const GalleryTabs = memo(function GalleryTabs({
   groups,
-  activeIndex,
+  activeId,
+  total,
+  loupeOn,
   onPick,
+  onLoupe,
 }: {
   groups: PhotoGroup[];
-  activeIndex: number;
-  onPick: (start: number) => void;
+  /** 지금 걸린 분류 id. null 이면 전체 */
+  activeId: string | null;
+  total: number;
+  loupeOn: boolean;
+  onPick: (groupId: string | null) => void;
+  onLoupe: () => void;
 }) {
   const barRef = useRef<HTMLDivElement | null>(null);
 
@@ -504,18 +512,38 @@ const GalleryTabs = memo(function GalleryTabs({
     if (!bar) return;
     const active = bar.querySelector<HTMLElement>('[data-active="1"]');
     active?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-  }, [activeIndex]);
+  }, [activeId]);
 
   if (groups.length < 2) return null;
 
   return createPortal(
     <div className="rz-tabs" ref={barRef}>
-      {groups.map((g, i) => (
+      {/* 돋보기 — 켜면 사진 위에서 커서를 따라다닌다. 사진을 한 번 눌러도 켜고 꺼진다. */}
+      <button
+        type="button"
+        data-active={loupeOn ? "1" : "0"}
+        onClick={onLoupe}
+        className="rz-tab rz-tab-loupe"
+        title="사진을 한 번 눌러도 켜고 끌 수 있습니다"
+      >
+        {"\u2315"} 돋보기
+      </button>
+      <span className="rz-tab-sep" aria-hidden="true" />
+      <button
+        type="button"
+        data-active={activeId === null ? "1" : "0"}
+        onClick={() => onPick(null)}
+        className="rz-tab"
+      >
+        전체
+        <span className="rz-tab-count">{total}</span>
+      </button>
+      {groups.map((g) => (
         <button
           key={g.id}
           type="button"
-          data-active={i === activeIndex ? "1" : "0"}
-          onClick={() => onPick(g.start)}
+          data-active={g.id === activeId ? "1" : "0"}
+          onClick={() => onPick(g.id)}
           className="rz-tab"
         >
           {g.label}
@@ -907,7 +935,7 @@ export default function PublicReportPage() {
           핀치·더블탭 확대는 전부터 있었는데 아무도 몰랐다. 눌러 볼 것이 없으면
           있는 기능도 없는 것과 같다. 확대하는 순간 CSS 가 이 줄을 감춘다.
         */
-        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2295 커서를 대거나 두 번 누르면 확대</p>`,
+        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2315 한 번 누르면 돋보기 \u00b7 두 번 누르면 확대</p>`,
       })),
     [allPhotos],
   );
@@ -942,39 +970,121 @@ export default function PublicReportPage() {
   */
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
+  /** 지금 걸어 둔 분류. null 이면 전체 */
+  const [groupFilter, setGroupFilter] = useState<string | null>(null);
+  /** 돋보기를 켜 뒀나 */
+  const [loupeOn, setLoupeOn] = useState(false);
+
+  /*
+    아래 refs 는 **렌더 중에 값을 넣는다.** state 가 아니라 "지금 값을 들고 있는
+    상자"일 뿐이라 이렇게 써도 된다 — 리스너·콜백이 묵은 값을 보지 않게 하면서
+    콜백 자체는 글자 그대로 고정해 둘 수 있다. 콜백이 흔들리면 <ReportGallery> 의
+    memo 가 깨져 열려 있던 갤러리가 통째로 무너진다.
+  */
+  const allItemsRef = useRef(dynamicEl);
+  allItemsRef.current = dynamicEl;
+  const groupsRef = useRef(photoGroups);
+  groupsRef.current = photoGroups;
+  const photosRef = useRef(allPhotos);
+  photosRef.current = allPhotos;
+  const indexRef = useRef(0);
+  indexRef.current = galleryIndex;
+
   const handleGalleryOpen = useCallback(() => setGalleryOpen(true), []);
-  const handleGalleryClose = useCallback(() => setGalleryOpen(false), []);
   const handleGallerySlide = useCallback((index: number) => setGalleryIndex(index), []);
 
-  const activeGroup = useMemo(
-    () => groupIndexOfPhoto(photoGroups, galleryIndex),
-    [photoGroups, galleryIndex],
-  );
+  /*
+    분류를 걸면 **그 분류 사진만** 갤러리에 남긴다.
 
-  const goToGroup = useCallback((start: number) => {
+    "옵션 8장" 을 눌렀으면 아래 띠에도 8칸만 깔려야 한다. lightGallery 의
+    updateSlides(items, index) 가 목록을 통째로 갈아 주고, 썸네일 플러그인이
+    lgUpdateSlides 를 받아 띠를 다시 깐다.
+
+    ⚠ 두 번째 인자는 **갈기 전 목록에서의 번호**다. lightGallery 는 그 번호의
+      사진 주소를 기억해 두었다가 새 목록에서 같은 주소를 찾아 거기로 간다.
+      분류를 바꾸면 그 주소가 새 목록에 없으니 자연스럽게 첫 장으로 간다.
+  */
+  const showGroup = useCallback((groupId: string | null) => {
     const lg = lgRef.current;
     if (!lg) return;
-    lg.slide(start);
-    /*
-      아래 사진 띠도 그 번호로 따라간다.
 
-      띠를 옮기는 일은 lightGallery 가 한다 — slide() 가 beforeSlide 를 울리고,
-      썸네일 플러그인이 거기서 띠를 그 칸까지 민다. 우리가 할 일은 띠가 접혀
-      있을 때 펴 주는 것뿐이다. 접힌 채로 움직이면 움직인 걸 볼 수가 없다.
-    */
+    const all = allItemsRef.current;
+    let items = all;
+    if (groupId !== null) {
+      const g = groupsRef.current.find((x) => x.id === groupId);
+      if (!g) return;
+      items = all.slice(g.start, g.start + g.count);
+    }
+    if (items.length === 0) return;
+
+    // 갈기 전 목록에서의 번호. 범위를 벗어나면 lightGallery 가 터진다.
+    const from = Math.min(Math.max(lg.index ?? 0, 0), all.length - 1);
+    lg.updateSlides(items, from);
+    setGroupFilter(groupId);
+    setGalleryIndex(0);
+    // 띠가 접혀 있으면 펴 준다 — 접힌 채로 바뀌면 바뀐 걸 볼 수가 없다.
     lg.outer?.addClass?.('lg-components-open');
   }, []);
 
-  /*
-    커서를 대면 그 자리가 확대되는 덮개 — PC 에서만.
+  const handleGalleryClose = useCallback(() => {
+    setGalleryOpen(false);
+    /*
+      닫을 때 목록을 전체로 되돌린다.
 
-    갤러리가 열려 있는 동안에만 켠다. 닫히면 돌려받은 함수로 끈다(리스너도 덮개도
-    같이 사라진다). 사진은 읽기만 하고 건드리지 않는다 — 자세한 내용은 lib/hoverZoom.ts.
+      lightGallery 는 닫아도 인스턴스가 살아 있어서, 걸어 둔 분류가 그대로 남는다.
+      그 상태로 본문 썸네일을 누르면 번호가 안 맞아 엉뚱한 사진이 열린다.
+    */
+    const lg = lgRef.current;
+    const all = allItemsRef.current;
+    if (lg && all.length > 0) {
+      const from = Math.min(Math.max(lg.index ?? 0, 0), all.length - 1);
+      lg.updateSlides(all, from);
+    }
+    setGroupFilter(null);
+  }, []);
+
+  const activeGroupId = useMemo(() => {
+    if (groupFilter !== null) return groupFilter;
+    // 전체로 보는 중에는 지금 사진이 든 분류를 켠다.
+    const i = groupIndexOfPhoto(photoGroups, galleryIndex);
+    return i < 0 ? null : photoGroups[i].id;
+  }, [groupFilter, photoGroups, galleryIndex]);
+
+  const toggleLoupe = useCallback(() => setLoupeOn((on) => !on), []);
+
+  /*
+    사진을 한 번 누르면 돋보기를 켜고 끈다 — PC 에서만.
+    (두 번 누르기는 lightGallery 의 확대라 건드리지 않는다.)
   */
   useEffect(() => {
     if (!galleryOpen) return;
     if (!supportsHoverZoom()) return;
+    return watchLoupeToggle(toggleLoupe);
+  }, [galleryOpen, toggleLoupe]);
+
+  /*
+    켜 둔 동안에만 돋보기가 커서를 따라다닌다.
+
+    사진은 읽기만 하고 건드리지 않는다 — 자세한 내용은 lib/hoverZoom.ts.
+  */
+  useEffect(() => {
+    if (!galleryOpen || !loupeOn) return;
+    if (!supportsHoverZoom()) return;
     return attachHoverZoom();
+  }, [galleryOpen, loupeOn]);
+
+  /*
+    내려받기를 누르면 **파일로 바로 저장**되게 가로챈다.
+
+    그냥 두면 S3 주소라 브라우저가 download 속성을 무시하고 새 탭에 사진만 띄운다.
+  */
+  useEffect(() => {
+    if (!galleryOpen) return;
+    return watchGalleryDownload(() => {
+      const photo = photosRef.current[indexRef.current];
+      const label = photo?.label ?? "사진";
+      return `카비어_${label}_${indexRef.current + 1}`;
+    });
   }, [galleryOpen]);
 
   if (loading) {
@@ -1370,7 +1480,14 @@ export default function PublicReportPage() {
         onSlide={handleGallerySlide}
       />
       {galleryOpen && (
-        <GalleryTabs groups={photoGroups} activeIndex={activeGroup} onPick={goToGroup} />
+        <GalleryTabs
+          groups={photoGroups}
+          activeId={activeGroupId}
+          total={allPhotos.length}
+          loupeOn={loupeOn}
+          onPick={showGroup}
+          onLoupe={toggleLoupe}
+        />
       )}
 
       {/* 푸터 */}

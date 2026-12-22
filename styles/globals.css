@@ -121,8 +121,8 @@
      칸이 많아 넘칠 때 앞쪽이 잘리지 않도록 safe 를 쓴다(안 되는 브라우저는 위 줄). */
   justify-content: center;
   justify-content: safe center;
-  height: 42px;
-  padding: 0 10px;
+  height: 54px;
+  padding: 0 12px;
   overflow-x: auto;
   overflow-y: hidden;
   pointer-events: none;
@@ -141,15 +141,31 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
+  gap: 7px;
+  padding: 9px 18px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
-  color: rgba(255, 255, 255, 0.72);
-  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.13);
   transition: background 0.15s, color 0.15s;
+}
+
+/* 돋보기 칸은 분류가 아니라 스위치다 — 구분선으로 떼어 놓는다. */
+.rz-tab-sep {
+  pointer-events: none;
+  flex: 0 0 auto;
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.rz-tab-loupe[data-active="1"] {
+  color: #06263f;
+  background: #7dd3fc;
 }
 
 .rz-tab:hover {
@@ -164,19 +180,25 @@
 }
 
 .rz-tab-count {
-  font-size: 11px;
-  opacity: 0.6;
+  font-size: 13px;
+  opacity: 0.62;
   font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 640px) {
   .rz-tabs {
-    height: 38px;
+    height: 46px;
     padding: 0 6px;
   }
 
   .rz-tab {
-    padding: 4px 9px;
-    font-size: 12px;
+    padding: 7px 14px;
+    font-size: 14px;
+  }
+
+  /* 폰에는 커서가 없다 — 돋보기 칸을 올리지 않는다. */
+  .rz-tab-loupe,
+  .rz-tab-sep {
+    display: none;
   }
 }

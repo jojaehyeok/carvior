@@ -73,6 +73,9 @@ const LOUPE_MAX = 260;
  */
 export const MIN_SIDE = 120;
 
+/** 한 번 누르기를 두 번 누르기와 가르는 시간. 브라우저 기본 간격이 이쯤이다. */
+const DOUBLE_CLICK_GRACE = 260;
+
 function clamp(n: number, lo: number, hi: number): number {
   if (!Number.isFinite(n)) return lo;
   if (hi < lo) return lo;
@@ -134,6 +137,53 @@ export function planHoverZoom(args: {
     loupe: { left, top, width: side, height: side },
     bg: { width: bgWidth, height: bgHeight, x: bgX, y: bgY },
     scale,
+  };
+}
+
+/**
+ * 사진을 한 번 누르면 돋보기를 켜고 끈다.
+ *
+ * ⚠ 한 번 누르기와 두 번 누르기는 같이 온다 — 두 번 누르면 click 이 먼저 두 번
+ *   울리고 그 뒤에 dblclick 이 온다. 그대로 두면 확대하려고 두 번 누를 때마다
+ *   돋보기가 켜졌다 꺼진다. 그래서 누르고 나서 잠깐 기다렸다가, 그 사이에
+ *   dblclick 이 오면 없던 일로 한다.
+ *
+ * @param onToggle 켜고 끌 때 부를 함수
+ * @returns 끄는 함수
+ */
+export function watchLoupeToggle(onToggle: () => void): () => void {
+  const noop = () => {};
+  if (typeof document === 'undefined') return noop;
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const cancel = () => {
+    if (timer === null) return;
+    clearTimeout(timer);
+    timer = null;
+  };
+
+  const onClick = (event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (!target || target.tagName !== 'IMG' || !target.classList.contains('lg-image')) return;
+    const host = target.closest<HTMLElement>('.lg-outer');
+    // 이미 확대(두 번 누르기·핀치)한 상태면 돋보기를 건드리지 않는다.
+    if (!host || host.classList.contains('lg-zoomed')) return;
+    cancel();
+    timer = setTimeout(() => {
+      timer = null;
+      onToggle();
+    }, DOUBLE_CLICK_GRACE);
+  };
+
+  const onDouble = () => cancel();
+
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('dblclick', onDouble, true);
+
+  return () => {
+    cancel();
+    document.removeEventListener('click', onClick, true);
+    document.removeEventListener('dblclick', onDouble, true);
   };
 }
 

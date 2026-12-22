@@ -1,0 +1,93 @@
+/*
+  갤러리 "내려받기" 를 눌렀을 때 사진이 **파일로 바로 저장되게** 한다.
+
+  ── 왜 가로채나 ───────────────────────────────────────────────────────────────
+
+  lightGallery 의 내려받기 단추는 <a download href="…"> 다. 그런데 `download`
+  속성은 **같은 사이트 주소에만 먹는다.** 우리 사진은 S3(다른 사이트)에 있어서
+  브라우저가 그 속성을 무시하고 그냥 사진을 새 탭에 띄운다 — 받으려면 거기서
+  오른쪽 눌러 다시 저장해야 했다.
+
+  그래서 주소를 fetch 로 받아 blob 으로 만든 뒤, 우리 사이트가 만든 주소
+  (blob:…)로 바꿔 저장한다. 같은 사이트 주소라 `download` 가 먹고, 파일 이름도
+  우리가 정할 수 있다.
+
+  ── 지키는 것 ────────────────────────────────────────────────────────────────
+
+  · 가로채기는 document 에 건 click 리스너 하나다. MutationObserver 를 쓰지 않는다.
+  · 받다가 실패하면(네트워크·CORS) 원래 하던 대로 새 탭에 띄운다 — 아무 일도
+    안 일어나는 것보다는 낫다.
+*/
+
+/** 파일 이름에 쓸 수 없는 글자를 밑줄로 바꾼다. */
+export function safeFileName(name: string): string {
+  return (name || 'photo')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+/**
+ * 사진 주소에서 확장자를 집어낸다.
+ *
+ * S3 주소에는 `?X-Amz-...` 같은 꼬리가 붙기도 한다 — 물음표 앞만 본다.
+ * 모르는 꼴이면 jpg 로 둔다(우리 사진은 거의 전부 jpg 다).
+ */
+export function extensionOf(url: string): string {
+  const path = (url || '').split('?')[0].split('#')[0];
+  const dot = path.lastIndexOf('.');
+  if (dot < 0) return 'jpg';
+  const ext = path.slice(dot + 1).toLowerCase();
+  return /^[a-z0-9]{2,5}$/.test(ext) ? ext : 'jpg';
+}
+
+/** 주소를 받아 blob 으로 만든 뒤 파일로 저장한다. */
+export async function savePhoto(url: string, baseName: string): Promise<void> {
+  const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const blob = await res.blob();
+
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = `${safeFileName(baseName)}.${extensionOf(url)}`;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  // 바로 지우면 저장이 시작되기 전에 주소가 사라질 수 있다. 조금 두었다 지운다.
+  setTimeout(() => URL.revokeObjectURL(href), 20000);
+}
+
+/**
+ * 갤러리 내려받기 단추를 가로챈다.
+ *
+ * @param nameFor 지금 보는 사진에 붙일 파일 이름(확장자 빼고)을 돌려주는 함수
+ * @returns 끄는 함수
+ */
+export function watchGalleryDownload(nameFor: () => string): () => void {
+  const noop = () => {};
+  if (typeof document === 'undefined') return noop;
+
+  const onClick = (event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
+    const link = target?.closest?.('a.lg-download') as HTMLAnchorElement | null;
+    if (!link) return;
+
+    const url = link.href;
+    if (!url || url.startsWith('blob:')) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    savePhoto(url, nameFor()).catch(() => {
+      // 못 받으면 원래 하던 대로 — 새 탭에 띄운다.
+      window.open(url, '_blank', 'noopener');
+    });
+  };
+
+  document.addEventListener('click', onClick, true);
+  return () => document.removeEventListener('click', onClick, true);
+}
