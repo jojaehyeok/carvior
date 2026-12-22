@@ -4,11 +4,13 @@ import { useParams, useSearchParams } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LightGallery from "lightgallery/react";
 import lgZoom from "lightgallery/plugins/zoom";
+import lgThumbnail from "lightgallery/plugins/thumbnail";
 import type { LightGallery as LgInstance } from "lightgallery/lightgallery";
 import { bust, sized, THUMB_W } from "@/lib/reportImage";
 import { buildPhotoIndex } from "@/lib/reportPhotos";
 import "lightgallery/css/lightgallery.css";
 import "lightgallery/css/lg-zoom.css";
+import "lightgallery/css/lg-thumbnail.css";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import PdfTemplate from "./PdfTemplate";
@@ -452,7 +454,7 @@ function DamageChecker({
 //
 // memo 로 감싸면 items 가 바뀔 때만 다시 만든다. 다른 props 는 전부 글자 그대로라
 // 부모가 아무리 렌더돼도 이쪽은 가만히 있는다.
-const LG_PLUGINS = [lgZoom];
+const LG_PLUGINS = [lgZoom, lgThumbnail];
 
 /*
   캡션은 lightGallery 가 **HTML 로** 꽂는다(subHtml).
@@ -472,7 +474,7 @@ const ReportGallery = memo(function ReportGallery({
   items,
   onReady,
 }: {
-  items: { src: string; alt: string; subHtml: string }[];
+  items: { src: string; thumb: string; alt: string; subHtml: string }[];
   onReady: (instance: LgInstance) => void;
 }) {
   // 사진이 한 장도 없으면 올리지 않는다 — dynamicEl 이 비면 lightGallery 가 초기화에서 멈춘다.
@@ -495,6 +497,27 @@ const ReportGallery = memo(function ReportGallery({
         슬라이드 세 장이 아니다.
       */
       preload={1}
+      /*
+        아래 사진 띠(네비).
+
+        116장짜리 리포트에서 "아까 그 사진" 으로 돌아가려면 화살표를 수십 번 눌러야
+        했다. 띠에 쓰는 그림은 **본문에서 이미 받아 둔 바로 그 384px 썸네일**이다 —
+        주소가 글자까지 같아서 브라우저 캐시에 걸린다. 새로 받는 그림이 0장이라
+        116칸을 깔아도 공짜다.
+      */
+      thumbWidth={80}
+      thumbHeight="60px"
+      thumbMargin={4}
+      /*
+        사진 옆 빈 자리를 눌러도 닫히지 않게 한다.
+
+        가로 4:3 사진을 16:9 화면에 띄우면 좌우로 빈 자리가 화면의 40% 넘게 남는다.
+        lightGallery 는 기본값(closeOnTap)으로 **그 빈 자리를 누르면 갤러리를 닫는다.**
+        확대하려고 두 번 눌렀는데 사진을 살짝 빗나가면 확대 대신 창이 닫혔다 —
+        "두 번 클릭이 될 때도 있고 안 될 때도 있다" 의 정체다.
+        닫기는 ✕ 버튼·Esc·(폰에서) 아래로 밀기로 그대로 된다.
+      */
+      closeOnTap={false}
       onInit={(detail) => onReady(detail.instance)}
     />
   );
@@ -789,6 +812,8 @@ export default function PublicReportPage() {
           세 장이 아니다. 원본을 쓰면 확대해도 선명하고, 갈아끼울 일이 없어 루프도 없다.
         */
         src: p.url,
+        // 띠에 깔리는 그림. 본문 썸네일과 같은 주소라 다시 받지 않는다.
+        thumb: sized(p.url, THUMB_W),
         alt: p.label,
         /*
           확대가 된다는 걸 적어 준다.
