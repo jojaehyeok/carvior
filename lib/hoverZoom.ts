@@ -1,24 +1,25 @@
 /*
-  갤러리 사진 위에 커서를 대면, 그 자리를 **옆 확대창**에 크게 보여 준다 — PC 전용.
+  갤러리 사진 위에 커서를 대면, 그 자리에 **돋보기 창**이 뜬다 — PC 전용.
 
   ── 생긴 모양 ─────────────────────────────────────────────────────────────────
 
-      ┌──────────────────┐        ┌──────────────┐
-      │        ┌───┐     │        │              │
-      │  사진  │렌즈│     │  ───▶ │   확대창      │
-      │        └───┘     │        │              │
-      └──────────────────┘        └──────────────┘
+      ┌─────────────────────────┐
+      │        ┌───────┐        │
+      │  사진  │ 돋보기 │        │   ← 커서를 따라다니는 네모 하나.
+      │        └───────┘        │     그 안에 커서 밑 자리가 크게 보인다.
+      └─────────────────────────┘
 
-  사진 위에는 "지금 보는 자리" 를 알려 주는 네모(렌즈)만 얹고, 확대한 그림은
-  사진 **옆 빈 자리**에 따로 띄운다. 사진을 덮지 않으니 전체와 부분을 같이 본다.
+  네모 하나가 전부다. 사진 옆이 아니라 **사진 안**에서, 커서를 따라다니며
+  그 밑에 있는 것을 크게 보여 준다.
+
+  (사진 옆 빈 자리에 큰 확대창을 띄워 봤는데, 눈이 사진과 창 사이를 왔다 갔다
+   해야 해서 오히려 불편했다. 보는 자리에서 바로 커지는 쪽이 낫다.)
 
   ── 왜 계산을 함수로 떼어 냈나 ───────────────────────────────────────────────
 
-  이 기능은 두 번 깨졌다. 두 번 다 **좌표 계산**이 틀려서였다. 그런 버그는
-  터지지 않는다 — 그림이 엉뚱한 자리에 엉뚱한 크기로 뜰 뿐이라 테스트가 없으면
-  눈으로 볼 때까지 모른다.
-
-  그래서 자리 계산을 전부 planHoverZoom() 하나에 몰아넣었다. 이 함수는 DOM 을
+  이 기능은 좌표 계산이 틀려서 두 번 깨졌다. 그런 버그는 터지지 않는다 —
+  그림이 엉뚱한 자리에 엉뚱한 크기로 뜰 뿐이라 테스트가 없으면 눈으로 볼 때까지
+  모른다. 그래서 자리 계산을 planHoverZoom() 하나에 몰아넣었다. 이 함수는 DOM 을
   모르고 숫자만 받아 숫자만 돌려준다 — 테스트가 닿는다. DOM 쪽은 그 숫자를
   style 에 옮겨 적기만 한다.
 
@@ -27,9 +28,10 @@
   · 원래 <img> 는 읽기만 한다. src 도 style 도 class 도 건드리지 않는다.
     (슬라이드 src 를 바꿨다가 무한 로딩을 낸 적이 있다.)
   · MutationObserver 를 쓰지 않는다. mousemove 하나만 듣는다.
-  · 두 상자 모두 document.body 에 붙인다. lightGallery 가 만든 상자 안에 넣으면
+  · 돋보기 창은 document.body 에 붙인다. lightGallery 가 만든 상자 안에 넣으면
     그쪽이 제 마음대로 지웠다 만들었다 하는 데다, 겹치기 순서도 꼬인다.
   · pointer-events: none — 떠 있어도 두 번 누르기·끌기는 사진이 받는다.
+  · CSS 는 styles/globals.css 에 적는다. app/globals.css 는 아무도 안 읽는다.
 */
 
 export interface Rect {
@@ -40,13 +42,11 @@ export interface Rect {
 }
 
 export interface HoverZoomPlan {
-  /** 사진 위에 얹는 네모 — 뷰포트 좌표 */
-  lens: Rect;
-  /** 확대창 — 뷰포트 좌표 */
-  panel: Rect;
-  /** 확대창의 background-size(px) 와 background-position(px) */
+  /** 돋보기 창 — 뷰포트 좌표, 정사각 */
+  loupe: Rect;
+  /** 돋보기 창의 background-size(px) 와 background-position(px) */
   bg: { width: number; height: number; x: number; y: number };
-  /** 실제로 몇 배로 보이는가 — 안내에 쓴다 */
+  /** 실제로 몇 배로 보이는가 */
   scale: number;
 }
 
@@ -55,24 +55,21 @@ export const MIN_ZOOM = 2;
 export const MAX_ZOOM = 5;
 export const DEFAULT_ZOOM = 3;
 
-/** 확대창 한 변의 최대·최소 */
-const PANEL_MAX = 440;
-const PANEL_MIN = 200;
-
-/** 확대창과 사진·화면 가장자리 사이 여백 */
-const GAP = 16;
-
 /**
- * 위쪽 도구막대(47px) + 분류 띠(42px) 아래로 확대창을 내린다.
- * 그 위에 겹치면 ✕ 와 분류 칸을 가린다.
+ * 돋보기 창 한 변 — 사진 짧은 변의 이 비율로 잡는다.
+ *
+ * 너무 크면 사진을 가리고, 너무 작으면 볼 것이 없다. 사진 짧은 변의 1/4 쯤이
+ * 손에 쥔 돋보기와 비슷하게 느껴진다.
  */
-const TOP_SAFE = 96;
+const LOUPE_RATIO = 0.26;
+const LOUPE_MIN = 130;
+const LOUPE_MAX = 260;
 
 /**
  * 이보다 작게 보이는 그림은 건너뛴다.
  *
  * 아래 사진 띠의 썸네일이 80×60 이다. 그쪽은 class 로도 걸러지지만, 숫자로도
- * 한 번 더 막아 둔다 — 띠에서 확대창이 뜨면 띠를 가린다.
+ * 한 번 더 막아 둔다 — 띠에서 돋보기가 뜨면 띠를 가린다.
  */
 export const MIN_SIDE = 120;
 
@@ -85,95 +82,57 @@ function clamp(n: number, lo: number, hi: number): number {
 }
 
 /**
- * 렌즈와 확대창의 자리·크기를 계산한다.
+ * 돋보기 창의 자리·크기와, 그 안에 깔 그림을 얼마나 밀어 넣을지 계산한다.
  *
- * @param image    사진이 화면에서 차지한 자리 (getBoundingClientRect 값 그대로)
- * @param cursor   커서 자리 (clientX / clientY)
- * @param viewport 창 크기
- * @param zoom     바라는 배율 — 2~5 로 깎는다
+ * @param image  사진이 화면에서 차지한 자리 (getBoundingClientRect 값 그대로)
+ * @param cursor 커서 자리 (clientX / clientY)
+ * @param zoom   바라는 배율 — 2~5 로 깎는다
  *
  * @returns 자리 계산 결과. 사진이 너무 작으면 null.
  */
 export function planHoverZoom(args: {
   image: Rect;
   cursor: { x: number; y: number };
-  viewport: { width: number; height: number };
   zoom?: number;
 }): HoverZoomPlan | null {
-  const { image, cursor, viewport } = args;
+  const { image, cursor } = args;
 
   if (!(image.width >= MIN_SIDE) || !(image.height >= MIN_SIDE)) return null;
-  if (!(viewport.width > 0) || !(viewport.height > 0)) return null;
 
-  const zoom = clamp(args.zoom ?? DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM);
+  const scale = clamp(args.zoom ?? DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM);
 
-  // ── 1. 확대창을 어느 쪽에 둘까 ─────────────────────────────────────────────
-  // 가로 사진을 16:9 화면에 띄우면 좌우에 빈 자리가 남는다.
+  // ── 1. 돋보기 창 크기 ─────────────────────────────────────────────────────
+  // 사진보다 커지면 안 된다 — 보험이력처럼 좁고 긴 사진이 있다.
+  const side = Math.floor(
+    Math.min(
+      clamp(Math.min(image.width, image.height) * LOUPE_RATIO, LOUPE_MIN, LOUPE_MAX),
+      image.width,
+      image.height,
+    ),
+  );
+
+  // ── 2. 자리 — 커서를 가운데 두되 사진 밖으로 나가지 않게 ────────────────────
+  const left = clamp(cursor.x - side / 2, image.left, image.left + image.width - side);
+  const top = clamp(cursor.y - side / 2, image.top, image.top + image.height - side);
+
+  // ── 3. 창 안에 깔 그림 ────────────────────────────────────────────────────
+  // 사진 전체를 scale 배로 깔고, **창 한가운데에 창 한가운데가 오도록** 민다.
   //
-  // **오른쪽을 먼저 쓴다.** 넓은 쪽을 고르게 했더니 사진이 조금만 왼쪽으로 치우쳐도
-  // 확대창이 왼쪽으로 넘어갔다 — 볼 때마다 자리가 바뀌면 눈이 따라가지 못한다.
-  // 오른쪽에 들어갈 자리가 없을 때만 왼쪽으로 넘긴다.
-  const roomRight = viewport.width - (image.left + image.width) - GAP * 2;
-  const roomLeft = image.left - GAP * 2;
-  const putRight = roomRight >= PANEL_MIN || roomRight >= roomLeft;
-  const room = putRight ? roomRight : roomLeft;
+  // 창 가운데가 가리키는 사진 속 자리(원래 크기 기준):
+  const centerInImageX = left + side / 2 - image.left;
+  const centerInImageY = top + side / 2 - image.top;
 
-  // 세로로도 넘치면 안 된다.
-  const roomTall = viewport.height - TOP_SAFE - GAP;
+  const bgWidth = image.width * scale;
+  const bgHeight = image.height * scale;
 
-  // 빈 자리가 모자라면 사진 위에 겹쳐 띄운다(아예 안 보여 주는 것보다 낫다).
-  const overlay = room < PANEL_MIN;
-  const widthBudget = overlay ? viewport.width * 0.38 : room;
+  // 그 자리를 scale 배 한 뒤 창 가운데로 끌어온다.
+  // 사진 가장자리에서는 창에 빈칸이 생기므로, 그림이 창을 덮는 범위로 깎는다.
+  const bgX = clamp(side / 2 - centerInImageX * scale, side - bgWidth, 0);
+  const bgY = clamp(side / 2 - centerInImageY * scale, side - bgHeight, 0);
 
-  const size = Math.floor(
-    clamp(Math.min(PANEL_MAX, widthBudget, roomTall), PANEL_MIN, PANEL_MAX),
-  );
-
-  // ── 2. 렌즈 크기 ─────────────────────────────────────────────────────────
-  // 렌즈 한 변 × 배율 = 확대창 한 변. 그래야 렌즈 안이 확대창을 꽉 채운다.
-  // 사진이 작아 렌즈가 사진보다 커지면 사진 크기로 깎는다 — 그만큼 더 확대된다.
-  const lensSize = Math.min(size / zoom, image.width, image.height);
-  // 깎인 뒤의 실제 배율. 확대창을 꽉 채우려면 이 값을 써야 한다.
-  const scale = size / lensSize;
-
-  // ── 3. 렌즈 자리 — 커서를 가운데 두되 사진 밖으로 나가지 않게 ───────────────
-  const lensLeft = clamp(
-    cursor.x - lensSize / 2,
-    image.left,
-    image.left + image.width - lensSize,
-  );
-  const lensTop = clamp(
-    cursor.y - lensSize / 2,
-    image.top,
-    image.top + image.height - lensSize,
-  );
-
-  // ── 4. 확대창 자리 ───────────────────────────────────────────────────────
-  let panelLeft = putRight ? image.left + image.width + GAP : image.left - GAP - size;
-  if (overlay) {
-    // 겹칠 때는 화면 가장자리에 붙인다.
-    panelLeft = putRight ? viewport.width - GAP - size : GAP;
-  }
-  panelLeft = clamp(panelLeft, GAP, Math.max(GAP, viewport.width - GAP - size));
-
-  // 세로는 커서를 따라가되, 위 도구막대와 아래 가장자리를 넘지 않는다.
-  const panelTop = clamp(
-    cursor.y - size / 2,
-    TOP_SAFE,
-    Math.max(TOP_SAFE, viewport.height - GAP - size),
-  );
-
-  // ── 5. 확대창에 깔 그림의 크기와 밀어 넣을 양 ─────────────────────────────
-  // 사진 전체를 scale 배로 깔고, 렌즈 왼쪽 위가 확대창 왼쪽 위에 오도록 민다.
   return {
-    lens: { left: lensLeft, top: lensTop, width: lensSize, height: lensSize },
-    panel: { left: panelLeft, top: panelTop, width: size, height: size },
-    bg: {
-      width: image.width * scale,
-      height: image.height * scale,
-      x: -(lensLeft - image.left) * scale,
-      y: -(lensTop - image.top) * scale,
-    },
+    loupe: { left, top, width: side, height: side },
+    bg: { width: bgWidth, height: bgHeight, x: bgX, y: bgY },
     scale,
   };
 }
@@ -199,18 +158,13 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
   const noop = () => {};
   if (typeof document === 'undefined') return noop;
 
-  const lens = document.createElement('div');
-  lens.className = 'rz-lens';
-  lens.setAttribute('aria-hidden', 'true');
+  const loupe = document.createElement('div');
+  loupe.className = 'rz-loupe';
+  loupe.setAttribute('aria-hidden', 'true');
+  loupe.style.display = 'none';
+  document.body.appendChild(loupe);
 
-  const panel = document.createElement('div');
-  panel.className = 'rz-panel';
-  panel.setAttribute('aria-hidden', 'true');
-
-  document.body.appendChild(lens);
-  document.body.appendChild(panel);
-
-  // 지금 확대창에 깔아 둔 사진 주소. mousemove 는 1초에 수십 번 울리는데 그때마다
+  // 지금 창에 깔아 둔 사진 주소. mousemove 는 1초에 수십 번 울리는데 그때마다
   // background-image 를 새로 쓰면 브라우저가 매번 그림을 다시 그린다.
   let paintedSrc = '';
   let shown = false;
@@ -218,12 +172,9 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
   const hide = () => {
     if (!shown) return;
     shown = false;
-    lens.style.display = 'none';
-    panel.style.display = 'none';
+    loupe.style.display = 'none';
     paintedSrc = '';
   };
-  lens.style.display = 'none';
-  panel.style.display = 'none';
 
   const onMove = (event: MouseEvent) => {
     const target = event.target as HTMLElement | null;
@@ -254,7 +205,6 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
     const plan = planHoverZoom({
       image: { left: box.left, top: box.top, width: box.width, height: box.height },
       cursor: { x: event.clientX, y: event.clientY },
-      viewport: { width: window.innerWidth, height: window.innerHeight },
       zoom,
     });
     if (!plan) {
@@ -269,33 +219,27 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
       return;
     }
 
-    lens.style.left = `${plan.lens.left}px`;
-    lens.style.top = `${plan.lens.top}px`;
-    lens.style.width = `${plan.lens.width}px`;
-    lens.style.height = `${plan.lens.height}px`;
-
-    panel.style.left = `${plan.panel.left}px`;
-    panel.style.top = `${plan.panel.top}px`;
-    panel.style.width = `${plan.panel.width}px`;
-    panel.style.height = `${plan.panel.height}px`;
+    loupe.style.left = `${plan.loupe.left}px`;
+    loupe.style.top = `${plan.loupe.top}px`;
+    loupe.style.width = `${plan.loupe.width}px`;
+    loupe.style.height = `${plan.loupe.height}px`;
 
     if (paintedSrc !== src) {
       // url(...) 안에서 따옴표만 막으면 된다. 주소는 우리 S3 에서 온 것이다.
-      panel.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
+      loupe.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
       paintedSrc = src;
     }
-    panel.style.backgroundSize = `${plan.bg.width}px ${plan.bg.height}px`;
-    panel.style.backgroundPosition = `${plan.bg.x}px ${plan.bg.y}px`;
+    loupe.style.backgroundSize = `${plan.bg.width}px ${plan.bg.height}px`;
+    loupe.style.backgroundPosition = `${plan.bg.x}px ${plan.bg.y}px`;
 
     if (!shown) {
       shown = true;
-      lens.style.display = 'block';
-      panel.style.display = 'block';
+      loupe.style.display = 'block';
     }
   };
 
   /*
-    창 밖으로 커서가 나가면 mousemove 가 더 이상 울리지 않아 상자가 켜진 채 남는다.
+    창 밖으로 커서가 나가면 mousemove 가 더 이상 울리지 않아 창이 켜진 채 남는다.
     나가는 순간을 따로 듣는다.
   */
   const onLeaveWindow = () => hide();
@@ -309,7 +253,6 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
     document.removeEventListener('mousemove', onMove, true);
     document.removeEventListener('mouseleave', onLeaveWindow);
     window.removeEventListener('blur', onLeaveWindow);
-    lens.remove();
-    panel.remove();
+    loupe.remove();
   };
 }

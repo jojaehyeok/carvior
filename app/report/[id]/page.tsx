@@ -589,6 +589,18 @@ const ReportGallery = memo(function ReportGallery({
         도구막대에 하나 더 둘 이유가 없다.
       */
       actualSize={false}
+      /*
+        사진이 화면 전체를 쓰게 한다.
+
+        기본값이면 lightGallery 가 위 도구막대(47px)와 아래 캡션·사진 띠(130px 쯤)
+        몫을 빼고 남은 칸에 사진을 넣는다. 그래서 사진이 화면 가운데가 아니라
+        위쪽으로 치우쳐 앉고, 확대하거나 아래 띠가 접혔다 펴질 때마다 자리가
+        조금씩 달라진다 — "사진이 아래로 밀리는 느낌" 이 그것이다.
+
+        이걸 켜면 사진은 늘 화면 한가운데에 가장 크게 앉고, 막대들이 그 위에
+        덧그려진다(lightGallery 가 막대 뒤에 그늘을 깔아 준다). 자리가 바뀌지 않는다.
+      */
+      allowMediaOverlap
       onInit={(detail) => onReady(detail.instance)}
       onAfterOpen={onOpen}
       onAfterClose={onClose}
@@ -940,7 +952,17 @@ export default function PublicReportPage() {
   );
 
   const goToGroup = useCallback((start: number) => {
-    lgRef.current?.slide(start);
+    const lg = lgRef.current;
+    if (!lg) return;
+    lg.slide(start);
+    /*
+      아래 사진 띠도 그 번호로 따라간다.
+
+      띠를 옮기는 일은 lightGallery 가 한다 — slide() 가 beforeSlide 를 울리고,
+      썸네일 플러그인이 거기서 띠를 그 칸까지 민다. 우리가 할 일은 띠가 접혀
+      있을 때 펴 주는 것뿐이다. 접힌 채로 움직이면 움직인 걸 볼 수가 없다.
+    */
+    lg.outer?.addClass?.('lg-components-open');
   }, []);
 
   /*

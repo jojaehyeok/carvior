@@ -84,33 +84,22 @@
   display: none;
 }
 
-/* ── 커서를 대면 확대: 사진 위 네모(렌즈) + 옆 확대창 ───────────────────────
+/* ── 커서를 대면 그 자리에 뜨는 돋보기 창 ───────────────────────────────────
    자리·크기는 전부 lib/hoverZoom.ts 의 planHoverZoom() 이 계산해 style 로 넣는다.
    여기서는 모양만 정한다.
 
-   둘 다 body 에 붙이므로 lightGallery(1050~1084) 전부보다 위에 둔다.
+   body 에 붙이므로 lightGallery(1050~1084) 전부보다 위에 둔다.
    pointer-events:none 이라 떠 있어도 두 번 누르기·끌기는 사진이 받는다. */
-.rz-lens {
+.rz-loupe {
   position: fixed;
   display: none;
   z-index: 1094;
   pointer-events: none;
-  border: 2px solid rgba(255, 255, 255, 0.92);
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
-}
-
-.rz-panel {
-  position: fixed;
-  display: none;
-  z-index: 1095;
-  pointer-events: none;
   background-color: #000;
   background-repeat: no-repeat;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 4px;
-  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 3px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 
 /* ── 갤러리 맨 위 분류 띠 ──────────────────────────────────────────────────
@@ -128,6 +117,10 @@
   display: flex;
   gap: 4px;
   align-items: center;
+  /* 가운데 모아 둔다 — 사진이 화면 가운데 있으니 그 위에 오게 된다.
+     칸이 많아 넘칠 때 앞쪽이 잘리지 않도록 safe 를 쓴다(안 되는 브라우저는 위 줄). */
+  justify-content: center;
+  justify-content: safe center;
   height: 42px;
   padding: 0 10px;
   overflow-x: auto;
