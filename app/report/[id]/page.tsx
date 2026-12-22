@@ -5,9 +5,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LightGallery from "lightgallery/react";
 import lgZoom from "lightgallery/plugins/zoom";
 import type { LightGallery as LgInstance } from "lightgallery/lightgallery";
-import { bust, sized, SLIDE_W, THUMB_W } from "@/lib/reportImage";
+import { bust, sized, THUMB_W } from "@/lib/reportImage";
 import { buildPhotoIndex } from "@/lib/reportPhotos";
-import { attachHoverZoom, supportsHoverZoom, type HoverZoom } from "@/lib/hoverZoom";
 import "lightgallery/css/lightgallery.css";
 import "lightgallery/css/lg-zoom.css";
 import html2canvas from "html2canvas";
@@ -473,87 +472,9 @@ const ReportGallery = memo(function ReportGallery({
   items,
   onReady,
 }: {
-  items: { src: string; downloadUrl: string; alt: string; subHtml: string }[];
+  items: { src: string; alt: string; subHtml: string }[];
   onReady: (instance: LgInstance) => void;
 }) {
-  const indexRef = useRef(0);
-  const observerRef = useRef<MutationObserver | null>(null);
-  const lensRef = useRef<HoverZoom | null>(null);
-  // 최신 items 를 렌더 없이 들고 있는다 — 아래 감시자는 한 번만 달고 계속 쓴다.
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
-
-  /** 지금 보고 있는 슬라이드의 <img>. 없으면 null. */
-  const currentImage = useCallback(
-    () => document.querySelector<HTMLImageElement>('.lg-outer .lg-current .lg-image'),
-    [],
-  );
-
-  /*
-    확대하는 순간에만 원본으로 갈아끼운다.
-
-    슬라이드는 평소 1080px 을 쓴다(가볍고 빨리 뜬다). 그런데 거기서 확대하면 1080px
-    을 늘리는 것이라 뿌옇다. 확대한 **그 한 장만** 원본으로 바꾸면 선명해지면서도,
-    100장을 넘겨 보는 동안 원본이 쌓이지는 않는다.
-
-    lightGallery 가 확대 중일 때 바깥 상자에 `lg-zoomed` 를 붙인다 — 그 글자만
-    보고 움직인다. 내부 함수를 부르지 않으니 버전이 올라가도 덜 깨진다.
-  */
-  const syncZoomSrc = useCallback(() => {
-    const outer = document.querySelector<HTMLElement>('.lg-outer');
-    if (!outer) return;
-    const img = outer.querySelector<HTMLImageElement>('.lg-current .lg-image');
-    const item = itemsRef.current[indexRef.current];
-    if (!img || !item) return;
-
-    const want = outer.classList.contains('lg-zoomed') ? item.downloadUrl : item.src;
-    // 같은 주소를 다시 넣으면 브라우저가 한 번 더 받으러 간다.
-    if (img.getAttribute('src') !== want) img.setAttribute('src', want);
-  }, []);
-
-  /** 돋보기가 쓸 원본을 지금 장에 맞춘다. */
-  const syncLens = useCallback(() => {
-    lensRef.current?.setSource(itemsRef.current[indexRef.current]?.downloadUrl ?? null);
-  }, []);
-
-  const watchZoom = useCallback(() => {
-    const outer = document.querySelector<HTMLElement>('.lg-outer');
-    if (!outer) return;
-    observerRef.current?.disconnect();
-    const mo = new MutationObserver(syncZoomSrc);
-    mo.observe(outer, { attributes: true, attributeFilter: ['class'] });
-    observerRef.current = mo;
-
-    /*
-      마우스가 있는 기기에만 돋보기를 단다.
-
-      손가락에는 "올린다" 가 없다. 휴대폰에서는 핀치·더블탭이 맞는 손이고 그건
-      lightGallery 가 이미 해 준다 — 여기서 또 끼어들면 두 확대가 서로 싸운다.
-    */
-    if (!supportsHoverZoom()) return;
-    lensRef.current?.destroy();
-    lensRef.current = attachHoverZoom(
-      outer,
-      currentImage,
-      // 이미 확대 중이면 쉰다. 둘이 같이 그리면 화면이 떨린다.
-      () => outer.classList.contains('lg-zoomed'),
-    );
-    syncLens();
-  }, [syncZoomSrc, syncLens, currentImage]);
-
-  const teardown = useCallback(() => {
-    observerRef.current?.disconnect();
-    observerRef.current = null;
-    lensRef.current?.destroy();
-    lensRef.current = null;
-  }, []);
-
-  /*
-    갤러리를 안 닫고 화면을 떠나는 경우(뒤로가기·언어 바꾸기)에도 감시자를 끊는다.
-    onAfterClose 만 믿으면 그 길로 샐 수 있다.
-  */
-  useEffect(() => teardown, [teardown]);
-
   // 사진이 한 장도 없으면 올리지 않는다 — dynamicEl 이 비면 lightGallery 가 초기화에서 멈춘다.
   if (items.length === 0) return null;
 
@@ -569,19 +490,12 @@ const ReportGallery = memo(function ReportGallery({
         앞뒤 한 장씩만 물고 있는다.
 
         기본값은 2라서 한 번에 다섯 장(±2)을 들고 있는다. 1이면 세 장이다 — 넘길 때
-        끊기는 느낌은 없으면서 쥐고 있는 양은 절반 아래다. 게다가 원본이 아니라
-        1080px 을 물고 있으니 세 장이면 2MB 남짓이다.
+        끊기는 느낌은 없으면서 쥐고 있는 양은 절반 아래다. 크게 보는 자리라 슬라이드는
+        원본을 쓰는데, 세 장이면 20MB 남짓이라 괜찮다. 무거운 건 썸네일 116장이었지
+        슬라이드 세 장이 아니다.
       */
       preload={1}
       onInit={(detail) => onReady(detail.instance)}
-      onAfterOpen={watchZoom}
-      onAfterSlide={(detail) => {
-        indexRef.current = detail.index;
-        // 넘기면 확대가 풀린다 — 새 장이 원본을 물고 있지 않게 한 번 맞춰 준다.
-        syncZoomSrc();
-        syncLens();
-      }}
-      onAfterClose={teardown}
     />
   );
 });
@@ -863,8 +777,18 @@ export default function PublicReportPage() {
   const dynamicEl = useMemo(
     () =>
       allPhotos.map((p) => ({
-        src: sized(p.url, SLIDE_W, 80),
-        downloadUrl: p.url,
+        /*
+          슬라이드는 **원본 그대로**. 줄이지 않는다.
+
+          처음엔 1080px 로 줄이고 "확대하는 순간에만 원본으로 갈아끼우기" 를 넣었는데,
+          그게 로딩이 끝나지 않는 원인이었다. 갈아끼우는 자리를 MutationObserver 로
+          잡았더니 lightGallery 가 .lg-outer 클래스를 건드릴 때마다(끌기·도구막대 등
+          수시로 바뀐다) src 를 다시 넣어서, 같은 사진을 끝없이 다시 받았다.
+
+          애초에 줄일 이유가 크지 않았다. 무거운 건 **썸네일 116장**이지 슬라이드
+          세 장이 아니다. 원본을 쓰면 확대해도 선명하고, 갈아끼울 일이 없어 루프도 없다.
+        */
+        src: p.url,
         alt: p.label,
         /*
           확대가 된다는 걸 적어 준다.
@@ -872,11 +796,7 @@ export default function PublicReportPage() {
           핀치·더블탭 확대는 전부터 있었는데 아무도 몰랐다. 눌러 볼 것이 없으면
           있는 기능도 없는 것과 같다. 확대하는 순간 CSS 가 이 줄을 감춘다.
         */
-        subHtml:
-          `<p>${escapeHtml(p.label)}</p>` +
-          // 안내 문구는 기기마다 다르다 — 보이는 쪽은 CSS 가 고른다.
-          `<p class="rz-hint rz-hint-touch">\u2295 두 번 누르면 확대</p>` +
-          `<p class="rz-hint rz-hint-mouse">\u2295 마우스를 올리면 확대</p>`,
+        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2295 두 번 누르면 확대</p>`,
       })),
     [allPhotos],
   );
