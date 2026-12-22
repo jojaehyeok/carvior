@@ -1,9 +1,12 @@
 "use client";
 
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LightGallery from "lightgallery/react";
 import lgZoom from "lightgallery/plugins/zoom";
+import type { LightGallery as LgInstance } from "lightgallery/lightgallery";
+import { bust, sized, SLIDE_W, THUMB_W } from "@/lib/reportImage";
+import { buildPhotoIndex } from "@/lib/reportPhotos";
 import "lightgallery/css/lightgallery.css";
 import "lightgallery/css/lg-zoom.css";
 import html2canvas from "html2canvas";
@@ -274,6 +277,18 @@ const CHECK_POSITIONS = [
 const ORIGINAL_W = 2109;
 const ORIGINAL_H = 4001;
 
+/*
+  확인사항 사진의 분류 이름.
+
+  갤러리에서 크게 보면 "이게 어느 항목 사진인지" 가 사라진다 — 누유 사진 여덟 장과
+  경고등 사진 세 장이 한 줄로 이어지기 때문이다. 아래 캡션에 적어 준다.
+*/
+const CHECK_LABEL_I18N: Record<string, Record<Lang, string>> = {
+  leak:    { ko: "누유", en: "Leaks", ru: "Течи", ar: "تسريبات" },
+  options: { ko: "옵션", en: "Options", ru: "Опции", ar: "الخيارات" },
+  warning: { ko: "경고등", en: "Warning Lights", ru: "Индикаторы", ar: "أضواء التحذير" },
+};
+
 const SYMBOL_STYLE: Record<string, { label: string; bg: string; text: string; border: string }> = {
   X: { label: "교환",      bg: "#ef4444", text: "#ffffff", border: "#ef4444" },
   W: { label: "판금/용접", bg: "#3b82f6", text: "#ffffff", border: "#3b82f6" },
@@ -418,8 +433,130 @@ function DamageChecker({
   );
 }
 
+// ─── 사진 갤러리 (리포트 전체에 하나) ──────────────────────────────────────────
+//
+// 🚨 memo 로 감싸는 게 핵심이다. 꾸밈이 아니라 **프리징의 원인 중 하나**였다.
+//
+// lightgallery 의 React 래퍼는 이렇게 생겼다:
+//
+//     useEffect(() => {
+//       const lg = lightGallery($lg.current, restProps);
+//       return () => lg.destroy();
+//     }, [registerEvents, restProps]);
+//
+// `restProps` 는 매 렌더마다 새로 만들어지는 객체다. 그래서 **부모가 한 번 렌더될
+// 때마다 갤러리를 통째로 부수고 다시 만든다.** 리포트 화면에는 부위 선택·FAB 열기·
+// 링크 복사 같은 state 가 여럿이라, 손가락 한 번 댈 때마다 그 일이 벌어졌다 —
+// 전에는 갤러리가 13개였으니 한 번에 13번이다. 갤러리가 열려 있는 동안 부모가
+// 렌더되면 열려 있던 갤러리가 그 자리에서 무너진다.
+//
+// memo 로 감싸면 items 가 바뀔 때만 다시 만든다. 다른 props 는 전부 글자 그대로라
+// 부모가 아무리 렌더돼도 이쪽은 가만히 있는다.
+const LG_PLUGINS = [lgZoom];
+
+const ReportGallery = memo(function ReportGallery({
+  items,
+  onReady,
+}: {
+  items: { src: string; downloadUrl: string; alt: string; subHtml: string }[];
+  onReady: (instance: LgInstance) => void;
+}) {
+  // 사진이 한 장도 없으면 올리지 않는다 — dynamicEl 이 비면 lightGallery 가 초기화에서 멈춘다.
+  if (items.length === 0) return null;
+
+  return (
+    <LightGallery
+      dynamic
+      dynamicEl={items}
+      plugins={LG_PLUGINS}
+      speed={400}
+      controls={items.length > 1}
+      download
+      /*
+        앞뒤 한 장씩만 물고 있는다.
+
+        기본값은 2라서 한 번에 다섯 장(±2)을 들고 있는다. 1이면 세 장이다 — 넘길 때
+        끊기는 느낌은 없으면서 쥐고 있는 양은 절반 아래다. 게다가 원본이 아니라
+        1080px 을 물고 있으니 세 장이면 2MB 남짓이다.
+      */
+      preload={1}
+      onInit={(detail) => onReady(detail.instance)}
+    />
+  );
+});
+
+// ─── 사진 한 장 ────────────────────────────────────────────────────────────────
+//
+// 왜 컴포넌트로 뺐나. 사진이 안 뜨면 지금까지는 **깨진 빈칸**만 남았다. 원인이
+// S3 일시 오류인지, 최적화 경로 문제인지, 아이폰 HEIC 인지 화면에서는 알 길이
+// 없고 사용자는 새로고침밖에 할 게 없었다. 세 걸음으로 되살린다:
+//
+//   1차 — 같은 주소로 한 번 더 (현장 네트워크는 자주 한 번 끊긴다)
+//   2차 — **원본 주소로** (최적화 경로만 죽은 경우를 살린다)
+//   3차 — 포기하고 "다시 시도" 를 띄운다. 빈칸으로 두지 않는다.
+function ReportPhoto({
+  url,
+  alt,
+  className,
+  onOpen,
+}: {
+  url: string;
+  alt: string;
+  className: string;
+  onOpen?: () => void;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const thumb = sized(url, THUMB_W);
+
+  // 2차에서는 최적화를 포기하고 원본을 그대로 받는다.
+  const src = attempt >= 2 ? url : bust(thumb, attempt);
+
+  if (attempt > 2) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAttempt(0)}
+        className={`${className} flex flex-col items-center justify-center gap-1 bg-gray-50 border border-dashed border-gray-300 text-[10px] text-gray-400`}
+      >
+        <span>사진 없음</span>
+        <span className="font-semibold text-gray-500 underline">다시 시도</span>
+      </button>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      // 주소가 같아도 다시 받게 하려고 시도 횟수를 key 에 싣는다.
+      key={attempt}
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onClick={onOpen}
+      onError={() => setAttempt((n) => n + 1)}
+      className={`${className} ${onOpen ? "cursor-pointer hover:opacity-90 transition-opacity" : ""}`}
+    />
+  );
+}
+
 // ─── 이미지 갤러리 섹션 ─────────────────────────────────────────────────────────
-function ImageSection({ images, label, icon, lang }: { images: string[]; label: string; icon: string; lang: Lang }) {
+function ImageSection({
+  images,
+  label,
+  icon,
+  lang,
+  base,
+  onOpen,
+}: {
+  images: string[];
+  label: string;
+  icon: string;
+  lang: Lang;
+  /** 이 분류 첫 장의 전체 번호 */
+  base: number;
+  onOpen: (index: number) => void;
+}) {
   if (!images || images.length === 0) return null;
 
   return (
@@ -428,19 +565,17 @@ function ImageSection({ images, label, icon, lang }: { images: string[]; label: 
         <span>{icon}</span>{label}
         <span className="text-xs font-normal text-gray-400">({images.length}{lang === "ko" ? "장" : ""})</span>
       </h3>
-      <LightGallery plugins={[lgZoom]} speed={400} selector="a" controls={false} elementClassNames="grid grid-cols-4 gap-1">
+      <div className="grid grid-cols-4 gap-1">
         {images.map((url, i) => (
-          <a key={i} href={encodeURI(url)} data-src={encodeURI(url)} className="block aspect-square overflow-hidden rounded-md">
-            <img
-              src={encodeURI(url)}
-              alt={`${label} ${i + 1}`}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover hover:opacity-90 transition-opacity"
-            />
-          </a>
+          <ReportPhoto
+            key={i}
+            url={url}
+            alt={`${label} ${i + 1}`}
+            onOpen={() => onOpen(base + i)}
+            className="block w-full aspect-square object-cover overflow-hidden rounded-md bg-gray-100"
+          />
         ))}
-      </LightGallery>
+      </div>
     </div>
   );
 }
@@ -591,6 +726,70 @@ export default function PublicReportPage() {
 
   const { dealerName, driverName, driverPhotoUrl, driverCompletedCount, car_info, evaluation, car_status, damages: rawDamages, images, checklistPhotos, isConsumerBooking, evaluationOk, engineNoiseVideoUrl, videoUrls } = data;
   const allIssueVideos = [...(videoUrls ?? []), ...(engineNoiseVideoUrl ? [engineNoiseVideoUrl] : [])];
+
+  /*
+    리포트 사진 전체를 한 갤러리로 묶는다.
+
+    전에는 분류마다 <LightGallery> 를 하나씩 붙여서 한 리포트에 최대 13개가 떴다.
+    저마다 DOM·리스너를 따로 달았고, 넘기기도 그 분류 안에서만 됐다. 지금은 **하나**를
+    dynamic 모드로 띄워 두고 썸네일이 번호로 연다.
+
+    보험이력(vin)은 공개 갤러리·예시에서 숨기는데, 숨긴 사진이 색인에 남아 있으면
+    번호가 밀려서 엉뚱한 사진이 열린다 — 그래서 같은 목록을 둘 다 쓴다.
+  */
+  const visibleDocImages = useMemo(
+    () => ((isPublicGallery || isSample) ? DOC_IMAGES.filter((d) => d.key !== "vin") : DOC_IMAGES),
+    [isPublicGallery, isSample],
+  );
+
+  const photoLabel = useCallback(
+    (key: string) =>
+      IMAGE_CATEGORY_I18N[key as keyof ReportData["images"]]?.[lang] ??
+      DOC_IMAGE_I18N[key as keyof ReportData["images"]]?.[lang] ??
+      CHECK_LABEL_I18N[key]?.[lang] ??
+      key,
+    [lang],
+  );
+
+  const { flat: allPhotos, offset: photoOffset } = useMemo(
+    () =>
+      buildPhotoIndex(
+        images,
+        checklistPhotos,
+        visibleDocImages.map((d) => d.key),
+        IMAGE_CATEGORIES.map((c) => c.key),
+        photoLabel,
+      ),
+    [images, checklistPhotos, visibleDocImages, photoLabel],
+  );
+
+  /*
+    갤러리에서 크게 보는 사진도 원본이 아니라 줄인 것을 쓴다.
+
+    휴대폰 화면에서는 1080px 과 원본이 구별되지 않는데, 디코딩 메모리는 1/2 이하다.
+    원본은 "원본 받기" 로만 내려간다 — 보는 것과 받는 것을 가른다.
+  */
+  const dynamicEl = useMemo(
+    () => allPhotos.map((p) => ({ src: sized(p.url, SLIDE_W, 80), downloadUrl: p.url, alt: p.label, subHtml: `<p>${p.label}</p>` })),
+    [allPhotos],
+  );
+
+  const lgRef = useRef<LgInstance | null>(null);
+  /*
+    ⚠ 닫을 때 이 참조를 비우면 안 된다.
+
+    lightGallery 는 닫아도 인스턴스가 살아 있어서 openGallery() 를 다시 부르면
+    된다. 닫을 때 null 을 넣으면 **두 번째부터 안 열린다** — onInit 은 인스턴스를
+    만들 때만 울리기 때문이다. 묵은 참조 걱정은 ReportGallery 가 다시 만들어질 때
+    onInit 이 다시 울려서 저절로 풀린다.
+  */
+  const handleGalleryReady = useCallback((instance: LgInstance) => {
+    lgRef.current = instance;
+  }, []);
+  const openPhoto = useCallback((index: number) => {
+    // 사진이 하나도 없으면 갤러리 자체가 안 올라간다 — 그때는 조용히 아무 일도 안 한다.
+    lgRef.current?.openGallery(index);
+  }, []);
   // 검차일(년월일) — 서버가 UTC로 돌아서 한국시간으로 맞춰 찍는다
   const inspectedRaw = data.firstCompletedAt || data.completedAt;
   const inspectedDate = inspectedRaw
@@ -656,7 +855,8 @@ export default function PublicReportPage() {
           <div className="mt-3 inline-flex items-center gap-3 bg-gray-50 border border-gray-100 rounded-2xl px-4 py-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={driverPhotoUrl || "/logo-icon.svg"}
+              // 44px 동그라미에 원본을 넣을 이유가 없다 — 2배 밀도까지 보고 96px 로 받는다.
+              src={driverPhotoUrl ? sized(driverPhotoUrl, 96) : "/logo-icon.svg"}
               alt=""
               className={`w-11 h-11 rounded-full bg-white border border-gray-100 shrink-0 ${driverPhotoUrl ? "object-cover" : "p-2"}`}
             />
@@ -718,29 +918,26 @@ export default function PublicReportPage() {
         )}
 
         {/* 계기판 / 등록증 / 보험이력 — 보험이력(vin)은 검차 차량 보기 갤러리에서는 숨김 */}
-        {(() => { const visibleDocImages = (isPublicGallery || isSample) ? DOC_IMAGES.filter((d) => d.key !== "vin") : DOC_IMAGES; return visibleDocImages.some((d) => images[d.key]?.length) && (
+        {visibleDocImages.some((d) => images[d.key]?.length) && (
           <div className="mt-4">
             <p className="mb-2 text-xs text-gray-400">{t("docs", lang)}</p>
-            <LightGallery plugins={[lgZoom]} speed={400} selector="a" controls={false} elementClassNames="flex gap-3 flex-wrap">
+            <div className="flex gap-3 flex-wrap">
               {visibleDocImages.flatMap((d) =>
                 (images[d.key] ?? []).map((url, i) => (
                   <div key={`${d.key}-${i}`} className="flex flex-col items-center gap-1">
-                    <a href={url} data-src={url} className="block">
-                      <img
-                        src={url}
-                        alt={DOC_IMAGE_I18N[d.key]?.[lang] ?? d.label}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-[100px] h-[75px] object-cover rounded-lg border border-gray-200 hover:opacity-90 transition-opacity"
-                      />
-                    </a>
+                    <ReportPhoto
+                      url={url}
+                      alt={DOC_IMAGE_I18N[d.key]?.[lang] ?? d.label}
+                      onOpen={() => openPhoto((photoOffset[`doc:${d.key}`] ?? 0) + i)}
+                      className="w-[100px] h-[75px] object-cover rounded-lg border border-gray-200 bg-gray-100"
+                    />
                     <p className="text-xs text-gray-500">{DOC_IMAGE_I18N[d.key]?.[lang] ?? d.label}</p>
                   </div>
                 ))
               )}
-            </LightGallery>
+            </div>
           </div>
-        ); })()}
+        )}
       </div>
 
       {/* 진단 결과 */}
@@ -774,19 +971,17 @@ export default function PublicReportPage() {
                   <span className="text-lg">{isOk ? "✅" : "❌"}</span>
                 </div>
                 {photos.length > 0 && (
-                  <LightGallery plugins={[lgZoom]} speed={400} selector="a" controls={false} elementClassNames="flex gap-2 mt-3 ml-8 flex-wrap">
+                  <div className="flex gap-2 mt-3 ml-8 flex-wrap">
                     {photos.map((url, i) => (
-                      <a key={i} href={encodeURI(url)} data-src={encodeURI(url)} className="block">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={encodeURI(url)}
-                          alt={`${item.label} ${t("photoAlt", lang)} ${i + 1}`}
-                          loading="lazy"
-                          className="object-cover w-16 h-16 border border-gray-200 rounded-lg hover:opacity-90 transition-opacity"
-                        />
-                      </a>
+                      <ReportPhoto
+                        key={i}
+                        url={url}
+                        alt={`${item.label} ${t("photoAlt", lang)} ${i + 1}`}
+                        onOpen={() => openPhoto((photoOffset[`check:${item.photoKey}`] ?? 0) + i)}
+                        className="object-cover w-16 h-16 border border-gray-200 rounded-lg bg-gray-100"
+                      />
                     ))}
-                  </LightGallery>
+                  </div>
                 )}
               </div>
             );
@@ -880,13 +1075,12 @@ export default function PublicReportPage() {
               <>
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.damage!.map((url, i) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <ReportPhoto
                       key={i}
-                      src={url}
-                      alt=""
-                      loading="lazy"
-                      className="h-28 rounded-lg border border-gray-200 bg-white"
+                      url={url}
+                      alt={`${photoLabel("damage")} ${i + 1}`}
+                      onOpen={() => openPhoto((photoOffset["cat:damage"] ?? 0) + i)}
+                      className="h-28 shrink-0 rounded-lg border border-gray-200 bg-gray-100"
                     />
                   ))}
                 </div>
@@ -952,10 +1146,15 @@ export default function PublicReportPage() {
               label={IMAGE_CATEGORY_I18N[cat.key]?.[lang] ?? cat.label}
               icon={cat.icon}
               lang={lang}
+              base={photoOffset[`cat:${cat.key}`] ?? 0}
+              onOpen={openPhoto}
             />
           ))}
         </div>
       </div>
+
+      {/* 사진 갤러리 — 리포트 전체에 하나. dynamic 모드라 이 자리에는 아무것도 안 그려진다. */}
+      <ReportGallery items={dynamicEl} onReady={handleGalleryReady} />
 
       {/* 푸터 */}
       <div className="mt-8 text-xs text-center text-gray-400">
