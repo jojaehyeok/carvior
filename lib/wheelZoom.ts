@@ -45,9 +45,13 @@ export function watchWheelZoom(): () => void {
 
     /*
       갤러리 위에서는 휠이 페이지를 굴리거나 브라우저를 확대하지 못하게 막는다.
-      (Ctrl+휠 은 브라우저 확대라 사용자가 일부러 쓴 것일 수 있으니 그대로 둔다.)
+
+      ⚠ Ctrl+휠 도 똑같이 막는다. 처음엔 "브라우저 확대는 일부러 쓴 것일 수 있다"
+        며 그대로 뒀는데, 그랬더니 그냥 굴리면 사진이 커지고 Ctrl 을 누른 채
+        굴리면 화면 전체가 커져서 **같은 손짓이 두 가지로 갈렸다.** 사진을 보는
+        중에 그 둘을 구분해 가며 쓸 사람은 없다 — 갤러리 안에서는 휠이 하는 일을
+        하나로 못 박는다. 갤러리를 닫으면 브라우저 확대는 그대로 된다.
     */
-    if (event.ctrlKey) return;
     event.preventDefault();
 
     if (Math.abs(event.deltaY) < MIN_DELTA) return;

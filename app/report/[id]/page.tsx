@@ -525,7 +525,7 @@ const GalleryTabs = memo(function GalleryTabs({
         data-active={loupeOn ? "1" : "0"}
         onClick={onLoupe}
         className="rz-tab rz-tab-loupe"
-        title="사진을 한 번 눌러도 켜집니다. 끄는 건 여기서."
+        title="커서를 댄 자리를 크게 봅니다"
       >
         {"\u2315"} 돋보기
       </button>
@@ -945,7 +945,7 @@ export default function PublicReportPage() {
           핀치·더블탭 확대는 전부터 있었는데 아무도 몰랐다. 눌러 볼 것이 없으면
           있는 기능도 없는 것과 같다. 확대하는 순간 CSS 가 이 줄을 감춘다.
         */
-        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2315 한 번 누르면 돋보기 \u00b7 두 번 누르면 확대</p>`,
+        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2315 휠을 굴리면 확대 \u00b7 한 번 누르면 돋보기</p>`,
       })),
     [allPhotos],
   );
@@ -1064,12 +1064,13 @@ export default function PublicReportPage() {
   const armLoupe = useCallback(() => setLoupeOn(true), []);
 
   /*
-    사진을 한 번 누르면 돋보기를 **켠다** — PC 에서만.
+    사진을 한 번 누르면 돋보기를 **켠다** — PC 에서만. 끄지는 않는다.
 
-    끄지는 않는다. 켜고 끄기를 같은 자리에 두었더니 사진을 보며 여기저기 누를
-    때마다 뒤집혀서 "됐다가 안 됐다가" 가 됐다. 끄는 건 띠의 돋보기 칸 하나로
-    모았다 — 거기엔 켜졌는지가 눈에 보인다.
-    (두 번 누르기는 lightGallery 의 확대라 건드리지 않는다.)
+    켜고 끄기를 같은 자리에 두었더니 사진을 보며 여기저기 누를 때마다 뒤집혀서
+    "됐다가 안 됐다가" 가 됐다. 끄는 건 띠의 돋보기 칸 하나로 모았다 — 거기엔
+    켜졌는지가 불로 보인다.
+    (두 번 누르기는 확대라 건드리지 않는다. 눌러 놓고 잠깐 기다렸다가 그 사이에
+     두 번째가 오면 없던 일로 한다 — lib/hoverZoom.ts)
   */
   useEffect(() => {
     if (!galleryOpen) return;
