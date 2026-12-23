@@ -131,17 +131,26 @@ body.rz-loupe-on .lg-outer img.lg-object {
   cursor: none !important;
 }
 
-/* 확대한 동안에는 분류 띠를 치운다.
+/* 확대한 동안에는 분류 띠를 치운다 — **돋보기 칸 하나만 남기고**.
 
    사진을 크게 보려고 확대했는데 띠가 그 위에 그대로 떠 있으면 가리기만 한다.
    lightGallery 는 확대하는 순간 바깥 상자에 lg-zoomed 를 붙이고, 제 캡션·사진
    띠도 그때 같이 숨긴다 — 분류 띠도 같이 숨는 게 맞다.
 
+   ⚠ 돋보기 칸은 남긴다. 띠를 통째로 숨겼더니 확대한 뒤에는 돋보기를 켜고 끌
+     방법이 아예 없어졌다 — 끄는 자리를 그 칸 하나로 모아 뒀기 때문이다.
+     확대한 채로도 켜고 끌 수 있어야 한다.
+
    분류 띠는 body 에 따로 띄워 둔 것이라 .lg-outer 의 자식이 아니다.
    그래서 :has() 로 "확대된 갤러리가 어딘가 열려 있으면" 을 본다. */
 body:has(.lg-outer.lg-zoomed) .rz-tabs {
+  background-image: none;
+}
+body:has(.lg-outer.lg-zoomed) .rz-tabs > :not(.rz-tab-loupe) {
   opacity: 0;
   pointer-events: none;
+}
+.rz-tabs > * {
   transition: opacity 0.2s ease-out;
 }
 

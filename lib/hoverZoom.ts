@@ -66,6 +66,19 @@ const LOUPE_MIN = 130;
 const LOUPE_MAX = 260;
 
 /**
+ * 원본 픽셀 기준 총 배율 상한.
+ *
+ * 사진이 이미 두 번 누르기로 커져 있으면, 거기에 또 3배를 하면 원본 픽셀의
+ * 9배가 된다 — 사진이 아니라 네모가 보인다. 그래서 "화면에 보이는 크기"가
+ * 아니라 **원본 픽셀**을 기준으로 한도를 둔다. 사진이 커져 있을수록 돋보기
+ * 배율은 저절로 줄고, 더 줄일 수 없으면 아예 뜨지 않는다.
+ */
+export const MAX_TOTAL_ZOOM = 4;
+
+/** 이 배율 아래면 보여 줄 것이 없다 — 창만 뜨고 사진은 그대로다. */
+const MIN_USEFUL_ZOOM = 1.15;
+
+/**
  * 이보다 작게 보이는 그림은 건너뛴다.
  *
  * 아래 사진 띠의 썸네일이 80×60 이다. 그쪽은 class 로도 걸러지지만, 숫자로도
@@ -89,36 +102,63 @@ function clamp(n: number, lo: number, hi: number): number {
  *
  * @param image  사진이 화면에서 차지한 자리 (getBoundingClientRect 값 그대로)
  * @param cursor 커서 자리 (clientX / clientY)
+ * @param viewport 화면 크기. 주면 돋보기를 화면 안에 가둔다 — 확대한 사진은
+ *                 화면 밖으로 삐져나가므로 이게 있어야 한다.
+ * @param naturalWidth 사진 원본 가로 픽셀. 주면 총 배율에 한도를 건다.
  * @param zoom   바라는 배율 — 2~5 로 깎는다
  *
- * @returns 자리 계산 결과. 사진이 너무 작으면 null.
+ * @returns 자리 계산 결과. 보이는 조각이 너무 작거나, 더 키울 여지가 없으면 null.
  */
 export function planHoverZoom(args: {
   image: Rect;
   cursor: { x: number; y: number };
+  viewport?: { width: number; height: number };
+  naturalWidth?: number;
   zoom?: number;
 }): HoverZoomPlan | null {
   const { image, cursor } = args;
 
-  if (!(image.width >= MIN_SIDE) || !(image.height >= MIN_SIDE)) return null;
+  // ── 0. 화면에 실제로 보이는 조각 ───────────────────────────────────────────
+  // 두 번 누르기로 커진 사진은 화면 밖으로 넘친다. 돋보기를 사진 기준으로만
+  // 가두면 화면 밖에 뜬다. **사진과 화면이 겹친 자리** 안에 가둔다.
+  const view = args.viewport;
+  const visLeft = view ? Math.max(image.left, 0) : image.left;
+  const visTop = view ? Math.max(image.top, 0) : image.top;
+  const visRight = view
+    ? Math.min(image.left + image.width, view.width)
+    : image.left + image.width;
+  const visBottom = view
+    ? Math.min(image.top + image.height, view.height)
+    : image.top + image.height;
+  const visWidth = visRight - visLeft;
+  const visHeight = visBottom - visTop;
 
-  const scale = clamp(args.zoom ?? DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM);
+  if (!(visWidth >= MIN_SIDE) || !(visHeight >= MIN_SIDE)) return null;
 
-  // ── 1. 돋보기 창 크기 ─────────────────────────────────────────────────────
-  // 사진보다 커지면 안 된다 — 보험이력처럼 좁고 긴 사진이 있다.
+  // ── 1. 배율 — 원본 픽셀을 넘겨 키우지 않는다 ───────────────────────────────
+  let scale = clamp(args.zoom ?? DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM);
+  if (args.naturalWidth !== undefined && args.naturalWidth > 0 && image.width > 0) {
+    const room = (args.naturalWidth * MAX_TOTAL_ZOOM) / image.width;
+    if (room < scale) scale = room;
+  }
+  // 이미 원본 한도까지 커져 있으면 돋보기가 할 일이 없다.
+  if (!(scale >= MIN_USEFUL_ZOOM)) return null;
+
+  // ── 2. 돋보기 창 크기 ─────────────────────────────────────────────────────
+  // 보이는 조각보다 커지면 안 된다 — 보험이력처럼 좁고 긴 사진이 있다.
   const side = Math.floor(
     Math.min(
-      clamp(Math.min(image.width, image.height) * LOUPE_RATIO, LOUPE_MIN, LOUPE_MAX),
-      image.width,
-      image.height,
+      clamp(Math.min(visWidth, visHeight) * LOUPE_RATIO, LOUPE_MIN, LOUPE_MAX),
+      visWidth,
+      visHeight,
     ),
   );
 
-  // ── 2. 자리 — 커서를 가운데 두되 사진 밖으로 나가지 않게 ────────────────────
-  const left = clamp(cursor.x - side / 2, image.left, image.left + image.width - side);
-  const top = clamp(cursor.y - side / 2, image.top, image.top + image.height - side);
+  // ── 3. 자리 — 커서를 가운데 두되 보이는 조각 밖으로 나가지 않게 ─────────────
+  const left = clamp(cursor.x - side / 2, visLeft, visRight - side);
+  const top = clamp(cursor.y - side / 2, visTop, visBottom - side);
 
-  // ── 3. 창 안에 깔 그림 ────────────────────────────────────────────────────
+  // ── 4. 창 안에 깔 그림 ────────────────────────────────────────────────────
   // 사진 전체를 scale 배로 깔고, **창 한가운데에 창 한가운데가 오도록** 민다.
   //
   // 창 가운데가 가리키는 사진 속 자리(원래 크기 기준):
@@ -259,10 +299,15 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
     }
 
     /*
-      이미 확대(두 번 누르기·핀치)했거나 끌고 있는 중이면 비켜 준다.
-      두 가지 확대가 겹치면 어느 쪽이 움직이는 건지 알 수 없게 된다.
+      끌고 있는 중이면 비켜 준다 — 사진이 손을 따라 움직이는 동안 돋보기까지
+      따라다니면 어느 쪽이 움직이는 건지 알 수 없다.
+
+      ⚠ 확대(lg-zoomed) 는 더 이상 막지 않는다. 예전엔 여기서 껐는데, 그러면
+        두 번 눌러 키운 뒤에는 돋보기를 켜고 끌 방법이 없었다. 겹쳐 쓰는 건
+        planHoverZoom 이 원본 픽셀 기준 한도로 막는다 — 사진이 이미 한도까지
+        커져 있으면 null 을 돌려주므로 저절로 안 뜬다.
     */
-    if (host.classList.contains('lg-zoomed') || host.classList.contains('lg-dragging')) {
+    if (host.classList.contains('lg-dragging')) {
       hide();
       return;
     }
@@ -272,6 +317,8 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
     const plan = planHoverZoom({
       image: { left: box.left, top: box.top, width: box.width, height: box.height },
       cursor: { x: event.clientX, y: event.clientY },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      naturalWidth: img.naturalWidth || undefined,
       zoom,
     });
     if (!plan) {
