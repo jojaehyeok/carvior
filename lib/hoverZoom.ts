@@ -219,10 +219,22 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
   let paintedSrc = '';
   let shown = false;
 
+  /*
+    돋보기가 떠 있는 동안에는 화살표 커서를 감춘다.
+
+    커서가 가리키는 자리를 돋보기가 그대로 덮고 있어서, 그 위에 화살표까지
+    떠 있으면 거슬리기만 한다.
+
+    ⚠ 표시는 **body 의 class** 로 한다. lightGallery 가 만든 상자에 붙이면
+      그쪽이 class 를 갈아 끼울 때 같이 날아갈 수 있다. body 는 우리 것이다.
+  */
+  const CURSOR_HIDDEN = 'rz-loupe-on';
+
   const hide = () => {
     if (!shown) return;
     shown = false;
     loupe.style.display = 'none';
+    document.body.classList.remove(CURSOR_HIDDEN);
     paintedSrc = '';
   };
 
@@ -285,6 +297,7 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
     if (!shown) {
       shown = true;
       loupe.style.display = 'block';
+      document.body.classList.add(CURSOR_HIDDEN);
     }
   };
 
@@ -303,6 +316,7 @@ export function attachHoverZoom(zoom: number = DEFAULT_ZOOM): () => void {
     document.removeEventListener('mousemove', onMove, true);
     document.removeEventListener('mouseleave', onLeaveWindow);
     window.removeEventListener('blur', onLeaveWindow);
+    document.body.classList.remove(CURSOR_HIDDEN);
     loupe.remove();
   };
 }
