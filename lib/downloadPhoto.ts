@@ -96,6 +96,39 @@ export async function savePhoto(url: string, baseName: string): Promise<void> {
 }
 
 /**
+ * 받아서 저장한다. 못 받으면 새 탭에 띄우고 까닭을 한 줄 보여 준다.
+ *
+ * 단추를 눌렀을 때와 글쇠(F2)를 눌렀을 때가 똑같이 움직여야 한다 — 그래서
+ * 실패 처리까지 여기 한 군데에 둔다.
+ */
+export function savePhotoOrOpen(url: string, baseName: string): void {
+  savePhoto(url, baseName).catch((err: unknown) => {
+    const why = err instanceof Error ? err.message : String(err);
+    // eslint-disable-next-line no-console
+    console.warn('[carvior] 사진 내려받기 실패:', why, url);
+    toast('사진을 파일로 받지 못해 새 탭에서 엽니다 — ' + why);
+    // 못 받으면 원래 하던 대로 — 새 탭에 띄운다.
+    window.open(url, '_blank', 'noopener');
+  });
+}
+
+/**
+ * 지금 갤러리가 보여 주는 사진의 원본 주소.
+ *
+ * lightGallery 가 내려받기 단추의 href 를 사진 넘길 때마다 고쳐 둔다. 그걸
+ * 그대로 읽는다 — 우리가 따로 "지금 몇 번째" 를 들고 다니지 않아도 된다.
+ */
+export function currentPhotoUrl(): string | null {
+  if (typeof document === 'undefined') return null;
+  const link = document.querySelector<HTMLAnchorElement>(
+    'a.lg-download, a[id^="lg-download"]',
+  );
+  const url = link?.href;
+  if (!url || url.startsWith('blob:')) return null;
+  return url;
+}
+
+/**
  * 갤러리 내려받기 단추를 가로챈다.
  *
  * @param nameFor 지금 보는 사진에 붙일 파일 이름(확장자 빼고)을 돌려주는 함수
@@ -122,14 +155,7 @@ export function watchGalleryDownload(nameFor: () => string): () => void {
     event.preventDefault();
     event.stopPropagation();
 
-    savePhoto(url, nameFor()).catch((err: unknown) => {
-      const why = err instanceof Error ? err.message : String(err);
-      // eslint-disable-next-line no-console
-      console.warn('[carvior] 사진 내려받기 실패:', why, url);
-      toast('사진을 파일로 받지 못해 새 탭에서 엽니다 — ' + why);
-      // 못 받으면 원래 하던 대로 — 새 탭에 띄운다.
-      window.open(url, '_blank', 'noopener');
-    });
+    savePhotoOrOpen(url, nameFor());
   };
 
   document.addEventListener('click', onClick, true);

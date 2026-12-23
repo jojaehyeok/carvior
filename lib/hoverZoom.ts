@@ -248,57 +248,6 @@ export function watchLoupeClick(onArm: () => void, onDisarm: () => void): () => 
 }
 
 /**
- * 돋보기를 켜고 끄는 글쇠.
- *
- * ⚠ ESC 는 쓸 수 없다 — lightGallery 가 ESC 로 갤러리를 닫는다. 가로채서 막을
- *   수야 있지만, 그러면 "창을 닫으려고 ESC 를 눌렀는데 안 닫힌다" 가 된다.
- *   겹치지 않는 글쇠를 따로 쓴다.
- *
- * F1 은 브라우저 도움말을 여는 글쇠라 preventDefault 로 막아야 한다. 막힌다 —
- * Ctrl+T 처럼 브라우저가 쥐고 안 놓는 글쇠가 아니다.
- */
-export const LOUPE_KEY = 'F1';
-
-/**
- * 글쇠 하나로 돋보기를 켜고 끈다.
- *
- * ⚠ document 에서 **capture 로** 듣는다. lightGallery 는 키를 window 의 bubble
- *   에서 받는데(lightgallery.es5.js keyPress), 그 자리는 전파의 맨 끝이다.
- *   capture 로 들으면 우리가 먼저 받고, stopPropagation 하면 저쪽까지 가지
- *   않는다. "사진 슬라이드 때문에 글쇠가 안 먹는" 것을 이렇게 막는다.
- *
- * ⚠ 글자를 치는 중일 때는 비켜 준다 — 리포트에 입력칸이 있다.
- *
- * @param onToggle 누를 때 부를 함수
- * @returns 끄는 함수
- */
-export function watchLoupeKey(onToggle: () => void): () => void {
-  const noop = () => {};
-  if (typeof document === 'undefined') return noop;
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== LOUPE_KEY) return;
-    // 조합 글쇠가 섞이면 다른 뜻이다. 그대로 흘려 보낸다.
-    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-
-    const active = document.activeElement as HTMLElement | null;
-    if (active) {
-      const tag = active.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable) {
-        return;
-      }
-    }
-
-    event.preventDefault();
-    event.stopPropagation();
-    onToggle();
-  };
-
-  document.addEventListener('keydown', onKeyDown, true);
-  return () => document.removeEventListener('keydown', onKeyDown, true);
-}
-
-/**
  * 커서로 확대할 수 있는 환경인가.
  *
  * 손가락으로 쓰는 화면에는 "커서를 댄다" 가 없다. 거기서는 두 번 누르기·핀치가

@@ -118,6 +118,32 @@
   padding: 56px 0;
 }
 
+/* 사진 크기를 **하나로 고정한다**.
+
+   lightGallery 기본값은 `.lg-object { max-width:100%; max-height:100% }` 뿐이다.
+   그래서 사진이 **받아 온 픽셀 크기 그대로** 뜬다 — 가로 사진(1080×810)은
+   810px 폭, 세로 사진(1080×1440)은 화면 높이에 걸려 좁아지고, 보험이력
+   (1080×4096)은 가느다란 띠가 된다. 넘길 때마다 크기가 널뛴다.
+
+   높이를 못 박으면 전부 같은 높이로 선다. 가로세로 비는 width:auto 가 지켜
+   주므로 사진이 눌리거나 잘리지 않는다 — 세로 사진은 그만큼 좁아질 뿐이다.
+
+   ⚠ !important 가 필요하다. lightGallery 의 확대 코드가 사진에 인라인으로
+     `width:auto; height:auto` 를 쓴다(lg-zoom.es5.js resetImageTranslate).
+     그대로 두면 확대했다 풀 때마다 크기가 되돌아간다. 확대 자체는 transform
+     으로 하므로 여기서 크기를 못 박아도 멀쩡히 커진다.
+
+   ⚠ 높이만 정하고 너비는 auto 로 둔다. object-fit 으로 상자를 채우면 사진이
+     그려지는 자리와 <img> 상자가 어긋나는데, 돋보기는 상자를 기준으로 자리를
+     잡으므로 세로 사진에서 엉뚱한 데를 비추게 된다. */
+.lg-outer .lg-img-wrap .lg-image,
+.lg-outer .lg-img-wrap img.lg-object {
+  width: auto !important;
+  height: min(66vh, 46vw) !important;
+  max-width: 88vw !important;
+  max-height: none !important;
+}
+
 /* 돋보기가 떠 있는 동안에는 사진 위 화살표를 감춘다.
    돋보기가 그 자리를 덮고 있어서 화살표는 거슬리기만 한다.
 
@@ -246,10 +272,36 @@ body:has(.lg-outer.lg-zoomed) .rz-tabs > :not(.rz-tab-loupe) {
   font-variant-numeric: tabular-nums;
 }
 
+/* 글쇠 이름 — 자판에 있는 그 글쇠라는 걸 보이게 한다. */
+.rz-tab-key {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.rz-tab-loupe[data-active="1"] .rz-tab-key {
+  background: rgba(6, 38, 63, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(6, 38, 63, 0.25);
+}
+
 @media (max-width: 640px) {
   /* 폰은 도구막대가 좁고 분류 띠가 그 아래 줄로 내려온다. */
   .lg-outer .lg-img-wrap {
     padding: 86px 0;
+  }
+
+  /* 폰은 가로가 좁아 화면 폭이 먼저 걸린다. */
+  .lg-outer .lg-img-wrap .lg-image,
+  .lg-outer .lg-img-wrap img.lg-object {
+    height: min(56vh, 110vw) !important;
+    max-width: 94vw !important;
   }
 
   .rz-tabs {
