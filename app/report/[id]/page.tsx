@@ -10,7 +10,7 @@ import type { LightGallery as LgInstance } from "lightgallery/lightgallery";
 import { bust, sized, THUMB_W } from "@/lib/reportImage";
 import { buildPhotoIndex, groupIndexOfPhoto } from "@/lib/reportPhotos";
 import type { PhotoGroup } from "@/lib/reportPhotos";
-import { attachHoverZoom, supportsHoverZoom, watchLoupeArm } from "@/lib/hoverZoom";
+import { attachHoverZoom, supportsHoverZoom, watchLoupeClick } from "@/lib/hoverZoom";
 import { watchGalleryDownload } from "@/lib/downloadPhoto";
 import { watchWheelZoom } from "@/lib/wheelZoom";
 import "lightgallery/css/lightgallery.css";
@@ -1062,21 +1062,26 @@ export default function PublicReportPage() {
 
   const toggleLoupe = useCallback(() => setLoupeOn((on) => !on), []);
   const armLoupe = useCallback(() => setLoupeOn(true), []);
+  const disarmLoupe = useCallback(() => setLoupeOn(false), []);
 
   /*
-    사진을 한 번 누르면 돋보기를 **켠다** — PC 에서만. 끄지는 않는다.
+    사진을 한 번 누르면 돋보기를 켜거나 끈다 — PC 에서만, **상태마다 한 방향**.
 
-    켜고 끄기를 같은 자리에 두었더니 사진을 보며 여기저기 누를 때마다 뒤집혀서
-    "됐다가 안 됐다가" 가 됐다. 끄는 건 띠의 돋보기 칸 하나로 모았다 — 거기엔
-    켜졌는지가 불로 보인다.
+      안 커진 사진을 누르면  →  켠다
+      커진 사진을 누르면     →  끈다
+
+    켜고 끄기를 같은 자리에서 뒤집게 했더니 사진을 보며 여기저기 누를 때마다
+    뒤집혀서 "됐다가 안 됐다가" 가 됐다. 그래서 방향을 상태에 묶었다 — 안 커진
+    사진을 누르는 건 "크게 보자", 커진 사진을 누르는 건 "이거 치워" 다.
+    띠의 돋보기 칸은 그대로 양방향이다 — 거기엔 켜졌는지가 불로 보인다.
     (두 번 누르기는 확대라 건드리지 않는다. 눌러 놓고 잠깐 기다렸다가 그 사이에
      두 번째가 오면 없던 일로 한다 — lib/hoverZoom.ts)
   */
   useEffect(() => {
     if (!galleryOpen) return;
     if (!supportsHoverZoom()) return;
-    return watchLoupeArm(armLoupe);
-  }, [galleryOpen, armLoupe]);
+    return watchLoupeClick(armLoupe, disarmLoupe);
+  }, [galleryOpen, armLoupe, disarmLoupe]);
 
   /*
     켜 둔 동안에만 돋보기가 커서를 따라다닌다.

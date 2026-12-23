@@ -181,22 +181,27 @@ export function planHoverZoom(args: {
 }
 
 /**
- * 사진을 한 번 누르면 돋보기를 **켠다**.
+ * 사진을 한 번 누르면 돋보기를 켜거나 끈다 — **상태마다 한 방향으로만**.
  *
- * ⚠ 켜기만 하고 끄지 않는다 — 켜고 끄기를 같은 자리에 두었더니 "됐다가 안 됐다가"
- *   가 됐다. 사진을 보며 여기저기 누르다 보면 누를 때마다 뒤집히는데, 누른
- *   사람은 자기가 껐다는 걸 모른다. 끄는 건 띠의 돋보기 칸 하나로 모은다 —
- *   거기엔 켜졌는지가 눈에 보인다.
+ *   안 커진 사진 위  →  켜기만   (끄기는 안 한다)
+ *   커진 사진 위     →  끄기만   (켜기는 안 한다)
+ *
+ * ⚠ 같은 자리에서 켜고 끄기를 뒤집게 했더니 "됐다가 안 됐다가" 가 됐다. 사진을
+ *   보며 여기저기 누르다 보면 누를 때마다 뒤집히는데, 누른 사람은 자기가 껐다는
+ *   걸 모른다. 그래서 방향을 상태에 묶었다 — 안 커진 사진에서 누르는 건 "크게
+ *   보자", 커진 사진에서 누르는 건 "이거 치워" 다. 어느 쪽도 뒤집히지 않는다.
+ *   (띠의 돋보기 칸은 그대로 양방향이다. 거긴 켜졌는지가 눈에 보인다.)
  *
  * ⚠ 한 번 누르기와 두 번 누르기는 같이 온다 — 두 번 누르면 click 이 먼저 두 번
  *   울리고 그 뒤에 dblclick 이 온다. 그대로 두면 확대하려고 두 번 누를 때마다
  *   돋보기가 켜진다. 그래서 누르고 나서 잠깐 기다렸다가, 그 사이에 dblclick 이
  *   오면 없던 일로 한다.
  *
- * @param onArm 켤 때 부를 함수
+ * @param onArm    안 커진 사진을 눌렀을 때 — 켠다
+ * @param onDisarm 커진 사진을 눌렀을 때 — 끈다
  * @returns 끄는 함수
  */
-export function watchLoupeArm(onArm: () => void): () => void {
+export function watchLoupeClick(onArm: () => void, onDisarm: () => void): () => void {
   const noop = () => {};
   if (typeof document === 'undefined') return noop;
 
@@ -211,12 +216,22 @@ export function watchLoupeArm(onArm: () => void): () => void {
     const target = event.target as HTMLElement | null;
     if (!target || target.tagName !== 'IMG' || !target.classList.contains('lg-image')) return;
     const host = target.closest<HTMLElement>('.lg-outer');
-    // 이미 확대(두 번 누르기·핀치)한 상태면 돋보기를 건드리지 않는다.
-    if (!host || host.classList.contains('lg-zoomed')) return;
+    if (!host) return;
+
+    /*
+      이미 커진(두 번 누르기·휠·핀치) 사진 위에서 누른 것이면 끈다.
+
+      커져 있는 사진을 또 눌렀다는 건 "크게 보자" 가 아니다 — 눈앞을 가리는
+      네모를 치우려는 것이다. 띠의 돋보기 칸도 있지만 확대 중에는 작게 남아
+      있어서 찾기 어렵다. 사진을 누르는 쪽이 손에 익는다.
+    */
+    const zoomed = host.classList.contains('lg-zoomed');
+
     cancel();
     timer = setTimeout(() => {
       timer = null;
-      onArm();
+      if (zoomed) onDisarm();
+      else onArm();
     }, DOUBLE_CLICK_GRACE);
   };
 
