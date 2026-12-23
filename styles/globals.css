@@ -119,9 +119,16 @@
 }
 
 /* 돋보기가 떠 있는 동안에는 사진 위 화살표를 감춘다.
-   돋보기가 그 자리를 덮고 있어서 화살표는 거슬리기만 한다. */
-body.rz-loupe-on .lg-outer .lg-image {
-  cursor: none;
+   돋보기가 그 자리를 덮고 있어서 화살표는 거슬리기만 한다.
+
+   ⚠ !important 가 필요하다. lightGallery 가 확대할 수 있는 사진에
+     `.lg-outer.lg-grab img.lg-object { cursor: grab }` 을 거는데, 우리 규칙과
+     **우선순위 점수가 똑같다**(클래스 셋 + 요소 하나). 같으면 나중에 실린 쪽이
+     이기는데, 갤러리 CSS 는 page 에서, 이 파일은 layout 에서 불러서 저쪽이 뒤에
+     온다. 셀렉터를 아무리 비슷하게 맞춰도 매번 지는 자리라 점수 싸움을 끝낸다. */
+body.rz-loupe-on .lg-outer .lg-image,
+body.rz-loupe-on .lg-outer img.lg-object {
+  cursor: none !important;
 }
 
 /* 확대한 동안에는 분류 띠를 치운다.
