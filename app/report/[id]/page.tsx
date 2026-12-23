@@ -10,7 +10,13 @@ import type { LightGallery as LgInstance } from "lightgallery/lightgallery";
 import { bust, sized, THUMB_W } from "@/lib/reportImage";
 import { buildPhotoIndex, groupIndexOfPhoto } from "@/lib/reportPhotos";
 import type { PhotoGroup } from "@/lib/reportPhotos";
-import { attachHoverZoom, supportsHoverZoom, watchLoupeClick } from "@/lib/hoverZoom";
+import {
+  LOUPE_KEY,
+  attachHoverZoom,
+  supportsHoverZoom,
+  watchLoupeClick,
+  watchLoupeKey,
+} from "@/lib/hoverZoom";
 import { watchGalleryDownload } from "@/lib/downloadPhoto";
 import { watchWheelZoom } from "@/lib/wheelZoom";
 import "lightgallery/css/lightgallery.css";
@@ -525,9 +531,9 @@ const GalleryTabs = memo(function GalleryTabs({
         data-active={loupeOn ? "1" : "0"}
         onClick={onLoupe}
         className="rz-tab rz-tab-loupe"
-        title="커서를 댄 자리를 크게 봅니다"
+        title={`커서를 댄 자리를 크게 봅니다 (${LOUPE_KEY})`}
       >
-        {"\u2315"} 돋보기
+        {"\u2315"} 돋보기<span className="rz-tab-count">{LOUPE_KEY}</span>
       </button>
       <span className="rz-tab-sep" aria-hidden="true" />
       <button
@@ -945,7 +951,7 @@ export default function PublicReportPage() {
           핀치·더블탭 확대는 전부터 있었는데 아무도 몰랐다. 눌러 볼 것이 없으면
           있는 기능도 없는 것과 같다. 확대하는 순간 CSS 가 이 줄을 감춘다.
         */
-        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2315 휠을 굴리면 확대 \u00b7 한 번 누르면 돋보기</p>`,
+        subHtml: `<p>${escapeHtml(p.label)}</p><p class="rz-hint">\u2315 휠을 굴리면 확대 \u00b7 돋보기는 ${LOUPE_KEY}</p>`,
       })),
     [allPhotos],
   );
@@ -1082,6 +1088,21 @@ export default function PublicReportPage() {
     if (!supportsHoverZoom()) return;
     return watchLoupeClick(armLoupe, disarmLoupe);
   }, [galleryOpen, armLoupe, disarmLoupe]);
+
+  /*
+    글쇠 하나로도 켜고 끈다 — F1.
+
+    ⚠ ESC 는 쓸 수 없다. lightGallery 가 ESC 로 갤러리를 닫는다. 가로채 막으면
+      "닫으려고 눌렀는데 안 닫힌다" 가 된다. 겹치지 않는 글쇠를 쓴다.
+    ⚠ lightGallery 는 키를 window 의 bubble 에서 받는다 — 전파의 맨 끝이다.
+      우리는 document 에서 capture 로 먼저 받는다. 사진 슬라이드가 글쇠를
+      먹는 것처럼 보이던 까닭이 이것이다 (lib/hoverZoom.ts).
+  */
+  useEffect(() => {
+    if (!galleryOpen) return;
+    if (!supportsHoverZoom()) return;
+    return watchLoupeKey(toggleLoupe);
+  }, [galleryOpen, toggleLoupe]);
 
   /*
     켜 둔 동안에만 돋보기가 커서를 따라다닌다.
