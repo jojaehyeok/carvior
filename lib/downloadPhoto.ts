@@ -42,6 +42,23 @@ export function extensionOf(url: string): string {
   return /^[a-z0-9]{2,5}$/.test(ext) ? ext : 'jpg';
 }
 
+/**
+ * 받다가 틀어졌을 때 화면에 한 줄 띄운다.
+ *
+ * 전에는 실패하면 조용히 새 탭만 띄웠다 — 사용자 눈에는 "다운로드가 안 되고
+ * 화면만 켜진다" 로 보이고, 왜 그런지는 아무 데도 안 남는다. 개발자 도구를
+ * 열지 않아도 까닭이 보이게 한다.
+ */
+function toast(message: string): void {
+  if (typeof document === 'undefined') return;
+  const el = document.createElement('div');
+  el.className = 'rz-toast';
+  el.setAttribute('role', 'status');
+  el.textContent = message;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 6000);
+}
+
 /** 주소를 받아 blob 으로 만든 뒤 파일로 저장한다. */
 export async function savePhoto(url: string, baseName: string): Promise<void> {
   const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -73,7 +90,13 @@ export function watchGalleryDownload(nameFor: () => string): () => void {
 
   const onClick = (event: MouseEvent) => {
     const target = event.target as HTMLElement | null;
-    const link = target?.closest?.('a.lg-download') as HTMLAnchorElement | null;
+    /*
+      lightGallery 의 내려받기 단추. class 와 id 둘 다로 찾는다 —
+      판이 바뀌어 한쪽이 달라져도 다른 쪽으로 걸린다.
+    */
+    const link = target?.closest?.(
+      'a.lg-download, a[id^="lg-download"]',
+    ) as HTMLAnchorElement | null;
     if (!link) return;
 
     const url = link.href;
@@ -82,7 +105,11 @@ export function watchGalleryDownload(nameFor: () => string): () => void {
     event.preventDefault();
     event.stopPropagation();
 
-    savePhoto(url, nameFor()).catch(() => {
+    savePhoto(url, nameFor()).catch((err: unknown) => {
+      const why = err instanceof Error ? err.message : String(err);
+      // eslint-disable-next-line no-console
+      console.warn('[carvior] 사진 내려받기 실패:', why, url);
+      toast('사진을 파일로 받지 못해 새 탭에서 엽니다 — ' + why);
       // 못 받으면 원래 하던 대로 — 새 탭에 띄운다.
       window.open(url, '_blank', 'noopener');
     });

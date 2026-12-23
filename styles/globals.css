@@ -110,10 +110,12 @@
    중요하다 — 한쪽만 주면 사진 한가운데가 화면 한가운데에서 벗어나는데,
    확대 계산은 화면 한가운데를 기준으로 하기 때문에 확대할 때 사진이 밀린다.
 
-   위: 도구막대 47 + 분류 띠 54 = 101 보다 넉넉하게.
-   아래: 사진 띠(70 남짓) + 캡션. */
+   분류 띠를 도구막대와 **같은 줄**에 올려 두었으므로(아래 .rz-tabs) 위쪽은
+   도구막대 한 줄(47px)만 비우면 된다. 사진을 크게 보려고 온 화면이라
+   여백은 그만큼만 준다 — 아래 사진 띠는 조금 걸치지만, 띠 뒤에 그늘이 깔려 있고
+   손을 치우면 접힌다. */
 .lg-outer .lg-img-wrap {
-  padding: 120px 0;
+  padding: 56px 0;
 }
 
 /* 휠로 확대·축소하려고 만들어 둔 단추다. 도구막대에 보일 이유는 없다. */
@@ -130,9 +132,12 @@
    사이 빈 자리를 눌렀을 때 뒤쪽 갤러리가 그대로 반응한다. */
 .rz-tabs {
   position: fixed;
-  top: 47px;
-  left: 0;
-  right: 0;
+  /* 도구막대와 **같은 줄**에 앉는다. 아래 줄을 쓰면 그만큼 사진이 작아진다.
+     도구막대는 왼쪽 끝에 사진 번호, 오른쪽 끝에 내려받기·✕ 뿐이라 가운데가 빈다 —
+     그 자리를 쓴다. 양끝은 그 둘을 피해 비워 둔다. */
+  top: 0;
+  left: 96px;
+  right: 104px;
   z-index: 1090;
   display: flex;
   gap: 4px;
@@ -141,7 +146,7 @@
      칸이 많아 넘칠 때 앞쪽이 잘리지 않도록 safe 를 쓴다(안 되는 브라우저는 위 줄). */
   justify-content: center;
   justify-content: safe center;
-  height: 54px;
+  height: 47px;
   padding: 0 12px;
   overflow-x: auto;
   overflow-y: hidden;
@@ -161,10 +166,10 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 18px;
+  gap: 6px;
+  padding: 7px 15px;
   border-radius: 999px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
@@ -206,13 +211,16 @@
 }
 
 @media (max-width: 640px) {
-  /* 폰에는 분류 띠가 도구막대 한 줄 아래로만 내려오고, 아래 사진 띠도 작다. */
+  /* 폰은 도구막대가 좁고 분류 띠가 그 아래 줄로 내려온다. */
   .lg-outer .lg-img-wrap {
-    padding: 84px 0;
+    padding: 86px 0;
   }
 
   .rz-tabs {
-    height: 46px;
+    top: 44px;
+    left: 0;
+    right: 0;
+    height: 42px;
     padding: 0 6px;
   }
 
@@ -226,4 +234,21 @@
   .rz-tab-sep {
     display: none;
   }
+}
+
+/* 내려받기가 틀어졌을 때 까닭을 알려 주는 한 줄. 갤러리 위에 뜬다. */
+.rz-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1099;
+  max-width: min(92vw, 560px);
+  padding: 11px 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #fff;
+  background: rgba(20, 20, 20, 0.94);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
 }
