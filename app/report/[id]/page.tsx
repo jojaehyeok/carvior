@@ -10,7 +10,7 @@ import type { LightGallery as LgInstance } from "lightgallery/lightgallery";
 import { bust, sized, THUMB_W } from "@/lib/reportImage";
 import { buildPhotoIndex, groupIndexOfPhoto } from "@/lib/reportPhotos";
 import type { PhotoGroup } from "@/lib/reportPhotos";
-import { attachHoverZoom, supportsHoverZoom, watchLoupeToggle } from "@/lib/hoverZoom";
+import { attachHoverZoom, supportsHoverZoom, watchLoupeArm } from "@/lib/hoverZoom";
 import { watchGalleryDownload } from "@/lib/downloadPhoto";
 import { watchWheelZoom } from "@/lib/wheelZoom";
 import "lightgallery/css/lightgallery.css";
@@ -525,7 +525,7 @@ const GalleryTabs = memo(function GalleryTabs({
         data-active={loupeOn ? "1" : "0"}
         onClick={onLoupe}
         className="rz-tab rz-tab-loupe"
-        title="사진을 한 번 눌러도 켜고 끌 수 있습니다"
+        title="사진을 한 번 눌러도 켜집니다. 끄는 건 여기서."
       >
         {"\u2315"} 돋보기
       </button>
@@ -1061,16 +1061,21 @@ export default function PublicReportPage() {
   }, [groupFilter, photoGroups, galleryIndex]);
 
   const toggleLoupe = useCallback(() => setLoupeOn((on) => !on), []);
+  const armLoupe = useCallback(() => setLoupeOn(true), []);
 
   /*
-    사진을 한 번 누르면 돋보기를 켜고 끈다 — PC 에서만.
+    사진을 한 번 누르면 돋보기를 **켠다** — PC 에서만.
+
+    끄지는 않는다. 켜고 끄기를 같은 자리에 두었더니 사진을 보며 여기저기 누를
+    때마다 뒤집혀서 "됐다가 안 됐다가" 가 됐다. 끄는 건 띠의 돋보기 칸 하나로
+    모았다 — 거기엔 켜졌는지가 눈에 보인다.
     (두 번 누르기는 lightGallery 의 확대라 건드리지 않는다.)
   */
   useEffect(() => {
     if (!galleryOpen) return;
     if (!supportsHoverZoom()) return;
-    return watchLoupeToggle(toggleLoupe);
-  }, [galleryOpen, toggleLoupe]);
+    return watchLoupeArm(armLoupe);
+  }, [galleryOpen, armLoupe]);
 
   /*
     켜 둔 동안에만 돋보기가 커서를 따라다닌다.

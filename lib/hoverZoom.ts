@@ -141,17 +141,22 @@ export function planHoverZoom(args: {
 }
 
 /**
- * 사진을 한 번 누르면 돋보기를 켜고 끈다.
+ * 사진을 한 번 누르면 돋보기를 **켠다**.
+ *
+ * ⚠ 켜기만 하고 끄지 않는다 — 켜고 끄기를 같은 자리에 두었더니 "됐다가 안 됐다가"
+ *   가 됐다. 사진을 보며 여기저기 누르다 보면 누를 때마다 뒤집히는데, 누른
+ *   사람은 자기가 껐다는 걸 모른다. 끄는 건 띠의 돋보기 칸 하나로 모은다 —
+ *   거기엔 켜졌는지가 눈에 보인다.
  *
  * ⚠ 한 번 누르기와 두 번 누르기는 같이 온다 — 두 번 누르면 click 이 먼저 두 번
  *   울리고 그 뒤에 dblclick 이 온다. 그대로 두면 확대하려고 두 번 누를 때마다
- *   돋보기가 켜졌다 꺼진다. 그래서 누르고 나서 잠깐 기다렸다가, 그 사이에
- *   dblclick 이 오면 없던 일로 한다.
+ *   돋보기가 켜진다. 그래서 누르고 나서 잠깐 기다렸다가, 그 사이에 dblclick 이
+ *   오면 없던 일로 한다.
  *
- * @param onToggle 켜고 끌 때 부를 함수
+ * @param onArm 켤 때 부를 함수
  * @returns 끄는 함수
  */
-export function watchLoupeToggle(onToggle: () => void): () => void {
+export function watchLoupeArm(onArm: () => void): () => void {
   const noop = () => {};
   if (typeof document === 'undefined') return noop;
 
@@ -171,7 +176,7 @@ export function watchLoupeToggle(onToggle: () => void): () => void {
     cancel();
     timer = setTimeout(() => {
       timer = null;
-      onToggle();
+      onArm();
     }, DOUBLE_CLICK_GRACE);
   };
 
