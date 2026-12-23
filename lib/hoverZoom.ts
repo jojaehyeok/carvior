@@ -89,6 +89,15 @@ export const MIN_SIDE = 120;
 /** 한 번 누르기를 두 번 누르기와 가르는 시간. 브라우저 기본 간격이 이쯤이다. */
 const DOUBLE_CLICK_GRACE = 260;
 
+/**
+ * 이보다 많이 끌렸으면 "누른 것" 이 아니라 "끈 것" 이다.
+ *
+ * 사진을 옆으로 끌어 넘기면, 손을 떼는 순간 브라우저가 click 을 한 번 울린다.
+ * 그걸 그대로 받으면 사진을 넘길 때마다 돋보기가 켜진다. 누를 때도 손은 몇 px
+ * 흔들리므로 0 으로 둘 수는 없다.
+ */
+const DRAG_SLOP = 6;
+
 function clamp(n: number, lo: number, hi: number): number {
   if (!Number.isFinite(n)) return lo;
   if (hi < lo) return lo;
@@ -212,11 +221,29 @@ export function watchLoupeClick(onArm: () => void, onDisarm: () => void): () => 
     timer = null;
   };
 
+  /*
+    손을 짚은 자리. 떼었을 때 여기서 얼마나 멀어졌는지 보고 "누른 것" 과
+    "끌어 넘긴 것" 을 가른다. 사진을 옆으로 끌어 넘겨도 손을 떼는 순간
+    브라우저는 click 을 울리기 때문이다.
+  */
+  let downAt: { x: number; y: number } | null = null;
+  const onDown = (event: MouseEvent) => {
+    downAt = { x: event.clientX, y: event.clientY };
+  };
+
   const onClick = (event: MouseEvent) => {
     const target = event.target as HTMLElement | null;
     if (!target || target.tagName !== 'IMG' || !target.classList.contains('lg-image')) return;
     const host = target.closest<HTMLElement>('.lg-outer');
     if (!host) return;
+
+    // 끌어서 넘긴 것이면 아무것도 하지 않는다.
+    if (host.classList.contains('lg-dragging') || host.classList.contains('lg-grabbing')) return;
+    if (downAt) {
+      const dx = event.clientX - downAt.x;
+      const dy = event.clientY - downAt.y;
+      if (dx * dx + dy * dy > DRAG_SLOP * DRAG_SLOP) return;
+    }
 
     /*
       이미 커진(두 번 누르기·휠·핀치) 사진 위에서 누른 것이면 끈다.
@@ -237,11 +264,13 @@ export function watchLoupeClick(onArm: () => void, onDisarm: () => void): () => 
 
   const onDouble = () => cancel();
 
+  document.addEventListener('mousedown', onDown, true);
   document.addEventListener('click', onClick, true);
   document.addEventListener('dblclick', onDouble, true);
 
   return () => {
     cancel();
+    document.removeEventListener('mousedown', onDown, true);
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('dblclick', onDouble, true);
   };
