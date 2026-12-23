@@ -118,6 +118,20 @@
   padding: 56px 0;
 }
 
+/* 확대한 동안에는 분류 띠를 치운다.
+
+   사진을 크게 보려고 확대했는데 띠가 그 위에 그대로 떠 있으면 가리기만 한다.
+   lightGallery 는 확대하는 순간 바깥 상자에 lg-zoomed 를 붙이고, 제 캡션·사진
+   띠도 그때 같이 숨긴다 — 분류 띠도 같이 숨는 게 맞다.
+
+   분류 띠는 body 에 따로 띄워 둔 것이라 .lg-outer 의 자식이 아니다.
+   그래서 :has() 로 "확대된 갤러리가 어딘가 열려 있으면" 을 본다. */
+body:has(.lg-outer.lg-zoomed) .rz-tabs {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-out;
+}
+
 /* 휠로 확대·축소하려고 만들어 둔 단추다. 도구막대에 보일 이유는 없다. */
 .lg-toolbar .lg-zoom-in,
 .lg-toolbar .lg-zoom-out {

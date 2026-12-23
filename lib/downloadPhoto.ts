@@ -59,9 +59,26 @@ function toast(message: string): void {
   setTimeout(() => el.remove(), 6000);
 }
 
+/*
+  ⚠ 캐시를 건너뛰고 새로 받는다 — 이게 없으면 CORS 로 막힌다.
+
+  S3 는 **Origin 머리글이 붙어 온 요청에만** Access-Control-Allow-Origin 을
+  돌려준다. 갤러리는 사진을 먼저 <img> 로 띄우는데, <img> 는 Origin 을 안 붙여
+  보내므로 그 응답에는 그 머리글이 없다. 그게 브라우저 캐시에 들어앉는다.
+
+  그 뒤 fetch(mode:'cors') 를 하면 브라우저가 **캐시에 있던 그 응답을 그대로**
+  내주고, 거기엔 머리글이 없으니 "No 'Access-Control-Allow-Origin' header" 로
+  막는다. S3 설정은 멀쩡한데 브라우저 안에서 벌어지는 일이라 서버에서 확인하면
+  늘 정상으로 보인다.
+
+  cache:'reload' 를 주면 캐시를 건너뛰고 망으로 나간다. 이번에는 Origin 이
+  붙으니 S3 가 머리글을 돌려주고, 받은 응답이 캐시도 바로잡아 준다.
+*/
+const FETCH_OPTIONS: RequestInit = { mode: 'cors', credentials: 'omit', cache: 'reload' };
+
 /** 주소를 받아 blob 으로 만든 뒤 파일로 저장한다. */
 export async function savePhoto(url: string, baseName: string): Promise<void> {
-  const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+  const res = await fetch(url, FETCH_OPTIONS);
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const blob = await res.blob();
 
