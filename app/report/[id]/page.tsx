@@ -12,6 +12,7 @@ import { buildPhotoIndex, groupIndexOfPhoto } from "@/lib/reportPhotos";
 import type { PhotoGroup } from "@/lib/reportPhotos";
 import { attachHoverZoom, supportsHoverZoom, watchLoupeToggle } from "@/lib/hoverZoom";
 import { watchGalleryDownload } from "@/lib/downloadPhoto";
+import { watchWheelZoom } from "@/lib/wheelZoom";
 import "lightgallery/css/lightgallery.css";
 import "lightgallery/css/lg-zoom.css";
 import "lightgallery/css/lg-thumbnail.css";
@@ -618,6 +619,15 @@ const ReportGallery = memo(function ReportGallery({
       */
       actualSize={false}
       /*
+        확대·축소 단추를 만들되 CSS 로 감춘다.
+
+        도구막대에 단추를 더 늘리려는 게 아니다. **휠을 굴렸을 때 대신 눌러 줄
+        단추**가 필요해서다(lib/wheelZoom.ts). 우리가 사진에 transform 을 직접
+        걸면 두 번 누르기·핀치와 같은 자리를 두고 싸우는데, 단추를 누르면 계산을
+        전부 lightGallery 가 하니 상태가 하나로 유지된다.
+      */
+      showZoomInOutIcons
+      /*
         사진이 화면 전체를 쓰게 한다.
 
         기본값이면 lightGallery 가 위 도구막대(47px)와 아래 캡션·사진 띠(130px 쯤)
@@ -1078,6 +1088,12 @@ export default function PublicReportPage() {
 
     그냥 두면 S3 주소라 브라우저가 download 속성을 무시하고 새 탭에 사진만 띄운다.
   */
+  /* 휠을 굴리면 사진이 확대·축소된다. 갤러리 위에서는 페이지가 따라 굴러가지 않는다. */
+  useEffect(() => {
+    if (!galleryOpen) return;
+    return watchWheelZoom();
+  }, [galleryOpen]);
+
   useEffect(() => {
     if (!galleryOpen) return;
     return watchGalleryDownload(() => {
