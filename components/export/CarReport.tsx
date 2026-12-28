@@ -76,6 +76,15 @@ export default function CarReport({
     return s && s !== '-' && s !== '정보없음' ? s : null;
   };
 
+  /**
+   * 침수·폐차는 APICK 쪽에서 "확인 못 함"(CAR_HISTORY_UNVERIFIED)이 돌아오는 차가 있다.
+   * 그때 회색 "확인 못 함" 줄을 깔아 두면 조회가 고장 난 것처럼 보인다. 값을 못 받은
+   * 줄은 아예 빼고, 아래 설명 상자에서 한 번만 말한다.
+   */
+  const hasFlood = typeof quick?.flooding === 'boolean';
+  const hasScrap = typeof quick?.scrap === 'boolean';
+  const anyHistory = hasFlood || hasScrap;
+
   const specs: [string, string | null][] = [
     ['최초등록일', clean(vehicle?.firstRegisteredAt)],
     ['연식', clean(vehicle?.year)],
@@ -132,12 +141,15 @@ export default function CarReport({
 
         {/* ── 가운데: 이력 ── */}
         <section className="lg:border-r lg:border-slate-100 lg:pr-8">
-          <h3 className="text-[15px] font-black text-slate-900 mb-4">차량 이력</h3>
-
-          <div className="space-y-2 mb-7">
-            <HistoryRow label="침수 이력" value={quick?.flooding} />
-            <HistoryRow label="폐차·사고 처리" value={quick?.scrap} />
-          </div>
+          {anyHistory && (
+            <>
+              <h3 className="text-[15px] font-black text-slate-900 mb-4">차량 이력</h3>
+              <div className="space-y-2 mb-7">
+                {hasFlood && <HistoryRow label="침수 이력" value={quick!.flooding} />}
+                {hasScrap && <HistoryRow label="폐차·사고 처리" value={quick!.scrap} />}
+              </div>
+            </>
+          )}
 
           {clean(vehicle?.firstRegisteredAt) && (
             <>
@@ -159,10 +171,13 @@ export default function CarReport({
 
           {/* 없는 것을 빈 줄로 깔지 않고, 왜 없는지 한 번만 말한다. */}
           <div className="mt-6 rounded-2xl border border-dashed border-slate-200 p-4">
-            <p className="text-[12px] font-bold text-slate-600 mb-1">주행거리 · 사고 보험처리는요?</p>
+            <p className="text-[12px] font-bold text-slate-600 mb-1">
+              {anyHistory ? '주행거리 · 사고 보험처리는요?' : '침수 · 사고 이력은요?'}
+            </p>
             <p className="text-[11.5px] text-slate-400 leading-relaxed">
-              그 둘은 소유자 본인 인증을 거쳐야 열람됩니다. 수출 견적에는 꼭 필요하지 않아,
-              여기서는 조회하지 않았습니다.
+              {anyHistory
+                ? '그 둘은 소유자 본인 인증을 거쳐야 열람됩니다. 견적을 받는 데는 꼭 필요하지 않아, 여기서는 조회하지 않았습니다.'
+                : '침수 · 사고 · 주행거리 이력은 소유자 본인 인증을 거쳐야 열람됩니다. 견적을 받는 데는 꼭 필요하지 않고, 검차를 보내시면 실제 상태를 직접 확인해 드립니다.'}
             </p>
           </div>
         </section>
