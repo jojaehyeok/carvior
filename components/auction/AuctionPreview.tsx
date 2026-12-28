@@ -1,192 +1,98 @@
 'use client';
 
 /**
- * 대문에 올리는 매물 미리보기.
+ * 대문에 띄우는 경매 현황 — 숫자와 마감만.
  *
- * 전에는 대문이 설명만 했다. 딜러가 들어와서 볼 게 없으면 그냥 나간다 — "진단 완료
- * 차량만 올라옵니다" 라는 문장 백 개보다 지금 올라온 차 여섯 대가 세다.
+ * 처음에는 매물 카드를 깔았는데, 목록 API 가 승인된 딜러에게만 열려 있어서
+ * (자동차관리법 제65조의2) 로그인 전에는 한 대도 못 띄웠다. 그 문을 열지 않기로
+ * 했으니, 가려도 되는 것만 센다 — 지금 몇 대가 올라와 있고 몇 대가 오늘 끝나는지.
  *
- * ⚠ 여기는 로그인 전 화면이다. 차종·연식·주행거리까지만 내보내고 값과 차량번호는
- *   가린다. 입찰 화면(/auction/market)은 AuctionAccessGate 뒤에 그대로 둔다 —
- *   이 미리보기가 그 문을 대신 여는 것이 아니다.
- *
- * 가린 값은 숨기는 동시에 끌어당기는 자리다. 얼마인지 보려면 인증해야 한다.
+ * 차종도 가격도 차량번호도 여기 없다. 어느 한 대를 가리킬 수 있는 값은 하나도
+ * 내보내지 않는다. 그래도 "지금 돌아가고 있다" 는 건 전해진다. 빈 페이지를 보고
+ * 나가는 것보다는 낫다.
  */
 
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import type { AuctionItem } from './shared';
-import { NEW_MS, URGENT_MS, getTimeLeftMs } from './shared';
+import { useEffect, useState } from 'react';
 
-function firstPhoto(item: AuctionItem): string | null {
-  const groups = item.photos ? Object.values(item.photos) : [];
-  for (const g of groups) if (Array.isArray(g) && g[0]) return g[0];
-  return null;
-}
-
-/** 마감일이 없는 매물은 정렬에서 맨 뒤로 — 급할 게 없다. */
-const leftOf = (i: AuctionItem) => getTimeLeftMs(i.auctionEndAt) ?? Number.POSITIVE_INFINITY;
-
-function leftLabel(ms: number): string {
-  if (!Number.isFinite(ms)) return '진행 중';
-  if (ms <= 0) return '마감';
-  const h = Math.floor(ms / 3_600_000);
-  const m = Math.floor((ms % 3_600_000) / 60_000);
-  if (h >= 24) return `${Math.floor(h / 24)}일 남음`;
-  if (h >= 1) return `${h}시간 ${m}분 남음`;
-  return `${m}분 남음`;
+interface Summary {
+  live: number;
+  closingToday: number;
+  withReport: number;
+  nextCloseAt: string | null;
 }
 
 export default function AuctionPreview() {
-  const [items, setItems] = useState<AuctionItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [sum, setSum] = useState<Summary | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    fetch('/api/admin/store-items')
+    let alive = true;
+    fetch('/api/auction/summary')
       .then(r => r.json())
-      .then((d: AuctionItem[]) => setItems(Array.isArray(d) ? d.filter(i => i.status === 'active') : []))
-      .catch(() => setItems([]))
-      .finally(() => setLoading(false));
-  }, []);
-
-  // 남은 시간이 흐르는 걸 보여 준다. 멈춘 숫자는 아무도 급하게 만들지 않는다.
-  useEffect(() => {
+      .then(j => { if (alive) setSum(j); })
+      .catch(() => { /* 조용히 숨긴다 */ });
     const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
+    return () => { alive = false; clearInterval(id); };
   }, []);
 
-  const sorted = useMemo(
-    () => [...items].sort((a, b) => leftOf(a) - leftOf(b)).slice(0, 6),
-    [items],
-  );
+  // 한 대도 없으면 통째로 숨긴다. "0대 진행 중" 은 안 쓰느니만 못하다.
+  if (!sum || sum.live <= 0) return null;
 
-  const stats = useMemo(() => {
-    const urgent = items.filter(i => {
-      const l = leftOf(i);
-      return l > 0 && l <= URGENT_MS;
-    }).length;
-    const fresh = items.filter(i => {
-      if (!i.auctionStartAt) return false;
-      return now - new Date(i.auctionStartAt).getTime() <= NEW_MS;
-    }).length;
-    const reported = items.filter(i => i.hasReport).length;
-    return { total: items.length, urgent, fresh, reported };
-  }, [items, now]);
-
-  if (loading) {
-    return (
-      <div className="max-w-5xl mx-auto px-6 py-14">
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="rounded-2xl bg-zinc-100 animate-pulse h-[190px]" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (!items.length) return null;
+  const left = sum.nextCloseAt ? new Date(sum.nextCloseAt).getTime() - now : null;
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-14">
-      <div className="flex items-end justify-between gap-4 mb-2">
-        <h2 className="text-[22px] font-black text-zinc-900 leading-tight">지금 입찰 중인 차량</h2>
-        <Link href="/auction/market" className="shrink-0 text-[12.5px] font-bold text-purple-600 hover:text-purple-700">
-          전체 보기 ›
-        </Link>
+    <section className="bg-zinc-950 border-y border-white/10">
+      <div className="max-w-5xl mx-auto px-5 py-12 md:py-16">
+        <div className="flex items-center justify-center gap-2 mb-7">
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+          </span>
+          <p className="text-[12px] font-bold text-emerald-400 tracking-wide">지금 경매가 돌아가고 있습니다</p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 md:gap-5 max-w-2xl mx-auto">
+          <Stat value={sum.live} unit="대" label="입찰 진행 중" />
+          <Stat value={sum.closingToday} unit="대" label="오늘 마감" accent={sum.closingToday > 0} />
+          <Stat value={sum.withReport} unit="대" label="진단 리포트 보유" />
+        </div>
+
+        {left !== null && left > 0 && (
+          <p className="text-center text-[12.5px] text-zinc-400 mt-7">
+            가장 빠른 마감까지 <span className="font-black text-white tabular-nums">{fmt(left)}</span> 남았습니다
+          </p>
+        )}
+
+        <p className="text-center text-[11.5px] text-zinc-600 mt-2.5 leading-relaxed">
+          차종·연식·가격은 딜러 인증 후 확인하실 수 있습니다.
+        </p>
       </div>
-      <p className="text-[13px] text-zinc-500 mb-6">
-        카비어 평가사가 직접 본 차량입니다. 값과 차량번호는 딜러 인증 후 열립니다.
+    </section>
+  );
+}
+
+function Stat({ value, unit, label, accent = false }: {
+  value: number; unit: string; label: string; accent?: boolean;
+}) {
+  return (
+    <div className="rounded-2xl bg-white/5 border border-white/10 px-3 py-5 md:py-6 text-center">
+      <p className={`text-[30px] md:text-[40px] font-black tabular-nums leading-none mb-2 ${
+        accent ? 'text-rose-400' : 'text-white'
+      }`}>
+        {value.toLocaleString()}
+        <span className="text-[13px] md:text-[15px] ml-0.5">{unit}</span>
       </p>
-
-      {/* 숫자 띠 — 지금 장이 돌아가고 있다는 신호 */}
-      <div className="grid grid-cols-3 gap-2 mb-6">
-        <Stat label="입찰 진행 중" value={stats.total} unit="대" />
-        <Stat label="오늘 마감" value={stats.urgent} unit="대" tone={stats.urgent > 0 ? 'urgent' : undefined} />
-        <Stat label="진단 리포트" value={stats.reported} unit="대" />
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        {sorted.map(item => {
-          const left = leftOf(item);
-          const urgent = left > 0 && left <= URGENT_MS;
-          const fresh = item.auctionStartAt && now - new Date(item.auctionStartAt).getTime() <= NEW_MS;
-          const photo = firstPhoto(item);
-
-          return (
-            <Link key={item.id} href="/auction/market"
-              className="group rounded-2xl overflow-hidden border border-zinc-200 bg-white hover:border-purple-300 hover:shadow-lg transition-all">
-              <div className="relative aspect-[4/3] bg-zinc-100 overflow-hidden">
-                {photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo} alt={item.titleKo ?? ''} loading="lazy"
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-3xl text-zinc-300">🚗</div>
-                )}
-
-                <div className="absolute top-2 left-2 flex gap-1">
-                  {urgent && (
-                    <span className="bg-rose-500 text-white text-[9.5px] font-black px-2 py-1 rounded-full">
-                      마감임박
-                    </span>
-                  )}
-                  {fresh && !urgent && (
-                    <span className="bg-purple-600 text-white text-[9.5px] font-black px-2 py-1 rounded-full">
-                      NEW
-                    </span>
-                  )}
-                  {item.hasReport && (
-                    <span className="bg-white/90 text-zinc-800 text-[9.5px] font-black px-2 py-1 rounded-full">
-                      리포트
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="p-3.5">
-                <p className="text-[13.5px] font-black text-zinc-900 truncate leading-tight">
-                  {item.titleKo || '차량'}
-                </p>
-                <p className="text-[11.5px] text-zinc-500 mt-1 truncate">
-                  {[item.year ? `${item.year}년` : null,
-                    item.mileage ? `${Math.round(item.mileage / 10000)}만km` : null,
-                    item.fuel].filter(Boolean).join(' · ')}
-                </p>
-
-                <div className="flex items-center justify-between mt-3 pt-3 border-t border-zinc-100">
-                  {/* 값은 가린다 — 여기가 인증으로 미는 자리다 */}
-                  <span className="text-[12px] font-black text-zinc-300 blur-[3px] select-none tabular-nums">
-                    0,000만원
-                  </span>
-                  <span className={`text-[11px] font-bold ${urgent ? 'text-rose-600' : 'text-zinc-400'}`}>
-                    {leftLabel(left)}
-                  </span>
-                </div>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-
-      <Link href="/auction/market"
-        className="mt-6 flex items-center justify-center gap-2 w-full py-4 rounded-2xl bg-zinc-900 text-white text-[14px] font-black hover:bg-zinc-800 transition-colors">
-        딜러 인증하고 값 확인하기 ›
-      </Link>
+      <p className="text-[11px] md:text-[12px] text-zinc-400 font-medium">{label}</p>
     </div>
   );
 }
 
-function Stat({ label, value, unit, tone }: { label: string; value: number; unit: string; tone?: 'urgent' }) {
-  return (
-    <div className={`rounded-xl border px-3 py-3 text-center ${
-      tone === 'urgent' ? 'bg-rose-50 border-rose-200' : 'bg-zinc-50 border-zinc-100'
-    }`}>
-      <p className="text-[10.5px] font-bold text-zinc-400 mb-0.5">{label}</p>
-      <p className={`text-[19px] font-black tabular-nums leading-none ${tone === 'urgent' ? 'text-rose-600' : 'text-zinc-900'}`}>
-        {value}<span className="text-[11px] ml-0.5">{unit}</span>
-      </p>
-    </div>
-  );
+/** 남은 시간. 하루가 넘으면 날짜로, 아니면 시:분으로. */
+function fmt(ms: number): string {
+  const m = Math.floor(ms / 60000);
+  const d = Math.floor(m / (60 * 24));
+  if (d >= 1) return `${d}일 ${Math.floor((m % (60 * 24)) / 60)}시간`;
+  const h = Math.floor(m / 60);
+  if (h >= 1) return `${h}시간 ${m % 60}분`;
+  return `${m}분`;
 }
