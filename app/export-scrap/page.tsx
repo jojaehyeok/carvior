@@ -131,6 +131,40 @@ export default function ExportPage() {
           privacyAgreed,
         }),
       });
+      /**
+       * 접수와 함께 매물로도 올린다.
+       *
+       * 전에는 buyer-request 로만 들어가서, 운영자가 전화를 돌리기 전까지 아무
+       * 딜러도 이 차를 몰랐다. 이제 스마트옥션의 수출·폐차 판에 pending 으로
+       * 올라가고, 카비어가 확인해 active 로 바꾸면 수출상사와 폐차업체가 값을
+       * 부른다. 승인 전에는 공개되지 않으니 지금 흐름이 깨지지 않는다.
+       *
+       * 실패해도 접수 자체는 살린다 — 견적 신청이 주된 일이고 이건 덤이다.
+       */
+      void fetch('/api/admin/store-items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          carNumber: carNumber.trim() || null,
+          titleKo: carModel || (v?.carName ?? '차량'),
+          year: Number(form.year) || null,
+          mileage: Number(String(form.mileage).replace(/[^0-9]/g, '')) || null,
+          fuel: v?.fuel ?? null,
+          displacement: v?.displacement ?? null,
+          color: v?.color ?? null,
+          region: form.region || null,
+          saleType: form.type === '폐차' ? 'scrap' : 'export',
+          listingType: 'auction',
+          status: 'pending',
+          inspectedAt: new Date().toISOString().split('T')[0],
+          registeredAt: new Date().toISOString(),
+          photos: {},
+          sellerContact: form.contact,
+          selfRegistered: true,
+          adminMemo: `[수출·폐차 견적] 희망:${form.type} / 연락처:${form.contact}\n${memo}`,
+        }),
+      }).catch(() => { /* 접수는 이미 됐다 */ });
+
       setSubmitted(true);
     } catch {
       alert('오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');

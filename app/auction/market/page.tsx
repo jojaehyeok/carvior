@@ -18,6 +18,7 @@ import AuctionAccessGate from '@/components/AuctionAccessGate';
 import BidModal from '@/components/auction/BidModal';
 import CountdownTimer from '@/components/auction/CountdownTimer';
 import { AuctionItem, Bid, fetchItemBids, fmtKRW, getTimeLeftMs, NEW_MS, URGENT_MS } from '@/components/auction/shared';
+import { SALE_TYPES, saleTypeOf, type SaleType } from '@/components/auction/saleType';
 
 type TabKey = 'active' | 'urgent' | 'new' | 'mine' | 'closed';
 type SortKey = 'ending' | 'newest' | 'priceLow' | 'priceHigh' | 'mileage';
@@ -46,6 +47,7 @@ function AuctionContent() {
   const [bidTarget, setBidTarget] = useState<AuctionItem | null>(null);
 
   const [tab, setTab] = useState<TabKey>('active');
+  const [saleType, setSaleType] = useState<SaleType | 'all'>('all');
   const [selectedType, setSelectedType] = useState('전체');
   const [reportOnly, setReportOnly] = useState(false);
   const [search, setSearch] = useState('');
@@ -94,7 +96,16 @@ function AuctionContent() {
   };
 
   // ── 탭별 모수 ────────────────────────────────────────────────
-  const activeItems = items.filter(i => i.status === 'active');
+  /**
+   * 판매 유형이 가장 큰 갈래다. 탭(경매 중·마감 임박)보다 위에 둔다 —
+   * 수출 매입딜러한테 내수 매물의 마감 임박을 세어 보여 줄 이유가 없다.
+   */
+  const scoped = useMemo(
+    () => (saleType === 'all' ? items : items.filter(i => saleTypeOf(i.saleType) === saleType)),
+    [items, saleType],
+  );
+
+  const activeItems = scoped.filter(i => i.status === 'active');
   const urgentItems = activeItems.filter(i => {
     const ms = getTimeLeftMs(i.auctionEndAt);
     return ms !== null && ms > 0 && ms <= URGENT_MS;
@@ -104,8 +115,8 @@ function AuctionContent() {
     const since = Date.now() - new Date(i.auctionStartAt).getTime();
     return since >= 0 && since <= NEW_MS;
   });
-  const myItems = items.filter(i => getMyBids(i.id).length > 0);
-  const closedItems = items.filter(i => i.status !== 'active');
+  const myItems = scoped.filter(i => getMyBids(i.id).length > 0);
+  const closedItems = scoped.filter(i => i.status !== 'active');
 
   const base =
     tab === 'active' ? activeItems
@@ -157,6 +168,28 @@ function AuctionContent() {
             </Link>
             <span className="ml-auto text-xs font-bold text-purple-300">{dealerName}</span>
           </div>
+        </div>
+      </div>
+
+      {/*
+        판매 유형 — 가장 큰 갈래라 상태 탭보다 위에 둔다.
+        수출 매입딜러는 연식 오래된 차를 찾으러 오고, 내수 딜러는 깨끗한 차를
+        찾으러 온다. 한 판에 섞어 두면 양쪽 다 자기 차를 못 찾는다.
+      */}
+      <div className="bg-zinc-900 border-b border-white/5">
+        <div className="max-w-7xl mx-auto px-6 py-3 flex items-center gap-2 overflow-x-auto">
+          <SaleTab active={saleType === 'all'} onClick={() => setSaleType('all')}
+            label="전체" count={items.length} />
+          {SALE_TYPES.map(t => (
+            <SaleTab
+              key={t.key}
+              active={saleType === t.key}
+              onClick={() => setSaleType(t.key)}
+              label={t.label}
+              sub={t.who}
+              count={items.filter(i => saleTypeOf(i.saleType) === t.key).length}
+            />
+          ))}
         </div>
       </div>
 
@@ -382,5 +415,31 @@ export default function AuctionMarketPage() {
     <AuctionAccessGate>
       <AuctionContent />
     </AuctionAccessGate>
+  );
+}
+
+/** 판매 유형 한 칸. 누가 사는 판인지 작은 글씨로 같이 적어 둔다. */
+function SaleTab({ active, onClick, label, sub, count }: {
+  active: boolean; onClick: () => void; label: string; sub?: string; count: number;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`shrink-0 text-left px-4 py-2 rounded-xl border transition-colors ${
+        active
+          ? 'bg-purple-500/20 border-purple-500/40'
+          : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07]'
+      }`}
+    >
+      <span className="flex items-center gap-1.5">
+        <span className={`text-[13px] font-black ${active ? 'text-purple-200' : 'text-zinc-300'}`}>
+          {label}
+        </span>
+        <span className={`text-[11px] font-bold tabular-nums ${active ? 'text-purple-300' : 'text-zinc-500'}`}>
+          {count}
+        </span>
+      </span>
+      {sub && <span className="block text-[10.5px] text-zinc-500 mt-0.5">{sub}</span>}
+    </button>
   );
 }

@@ -18,6 +18,12 @@ export interface AuctionItem {
   region?: string;
   // /buy의 차종 알약 필터와 같은 값 — 경매장도 같은 칸으로 거른다
   category?: string;
+  /**
+   * 어느 판으로 가는 차인가 — 살 사람이 갈린다.
+   * category(SUV·세단)는 차 생김새고, 이쪽은 수요처다.
+   * 예전 매물에는 없어서, 없으면 내수로 본다.
+   */
+  saleType?: 'domestic' | 'export' | 'scrap';
   status: 'active' | 'sold' | 'hidden' | 'pending' | 'closed';
   auctionStartAt?: string;
   auctionEndAt?: string;
