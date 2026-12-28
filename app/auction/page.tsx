@@ -7,6 +7,7 @@
 // 한 화면 안에서 끝내고, 상세한 조건은 문의로 넘긴다.
 
 import Link from 'next/link';
+import AuctionPreview from '@/components/auction/AuctionPreview';
 
 function openChannelTalk() {
   (window as any).ChannelIO?.('show');
@@ -74,6 +75,9 @@ export default function AuctionPage() {
           </div>
         </div>
       </div>
+
+      {/* ── 지금 올라온 차 — 설명보다 먼저 보여준다 ── */}
+      <AuctionPreview />
 
       {/* ── 알아둘 것 세 가지 ── */}
       <div className="max-w-5xl mx-auto px-6 py-14">
