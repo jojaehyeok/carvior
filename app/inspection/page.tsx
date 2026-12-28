@@ -51,8 +51,13 @@ function InspectionInner() {
   // 차급(크기)과 따로 받는 이유는 inspectionPricing.ts의 HINTS 주석 참고.
   const [isEv, setIsEv] = useState(false);
   const [form, setForm] = useState({
-    name: '', contact: '', carNumber: '', carModel: '',
-    address: '', addressDetail: '', listingUrl: '', memo: '',
+    name: '', contact: '',
+    // /export-scrap 에서 넘어오신 분은 차량 정보를 이미 적으셨다 — 다시 묻지 않는다.
+    // 한 번 더 적게 하면 거기서 떨어진다. memo 에도 출처를 남겨 담당자가 두 건을 잇는다.
+    carNumber: params.get('carNumber') ?? '',
+    carModel: params.get('carModel') ?? '',
+    address: '', addressDetail: '', listingUrl: '',
+    memo: params.get('from') === 'export' ? '수출·폐차 견적 신청에서 이어서 신청합니다.' : '',
   });
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
