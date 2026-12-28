@@ -17,6 +17,7 @@ import LookupHero from '@/components/export/LookupHero';
 import StoryRow, { StoryPhoto, StoryStack } from '@/components/sell/StoryRow';
 import Reveal from '@/components/sell/Reveal';
 import InspectedModels from '@/components/sell/InspectedModels';
+import AppDownload from '@/components/sell/AppDownload';
 
 const STEPS = [
   { num: '01', icon: '📝', title: '차량 정보 입력', desc: '차종, 연식, 주행거리, 가격 등 기본 정보를 입력합니다. 5분이면 충분해요.' },
@@ -245,6 +246,8 @@ export default function SellPage() {
           </div>
         </div>
       </section>
+
+      <AppDownload />
 
       {/* ── 플로팅 CTA ── */}
       <div className={`fixed bottom-5 left-0 right-0 px-4 z-40 transition-all duration-300 ${
