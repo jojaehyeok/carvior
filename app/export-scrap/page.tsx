@@ -6,9 +6,12 @@
  * 전에는 긴 폼 하나였다. 차 정보를 한 화면에서 다 받으니 쓰다가 그만두는 분이 많았다.
  * 1) 차량번호·소유자명 → 2) 차 고르기 → 3) 나머지, 로 쪼갠다.
  *
- * ⚠ 차량번호·소유자명으로 국토부를 조회하지 못한다(CODEF 미연동, EnCAR 구독 끊김).
- *   그래서 2단계를 사람이 고른다. CODEF 를 붙이면 1단계에서 차종을 자동으로 채우고
- *   2단계는 "맞습니까?" 확인 화면으로 바뀐다 — 그때 CarPicker 는 "목록에 없어요" 자리로 남는다.
+ * 1단계에서 등록원부(APICK)를 실제로 조회한다. 차명·연식이 나오면 2단계를 건너뛰고
+ * 바로 3단계로 간다 — 이미 아는 걸 또 고르게 할 이유가 없다. 조회가 실패하거나 차가
+ * 다르면 그때 CarPicker 로 간다. 침수·폐차사고 이력도 같이 보고 메모에 붙여 둔다.
+ *
+ * ⚠ 조회는 유료다(원부 80P + 침수·폐차 60P ≈ 150원). 그래서 버튼을 눌러야 나가고,
+ *   훅과 서버 양쪽에 중복·과다 호출 자물쇠가 있다. 자동으로 부르지 말 것.
  *
  * 접수는 기존 그대로 source='EXPORT_SCRAP_QUOTE' 로 buyer-request 에 들어간다.
  * 백엔드·대시보드를 건드리지 않으려고 출처를 바꾸지 않았다.
@@ -18,6 +21,7 @@ import { useState } from 'react';
 import PlateStep from '@/components/export/PlateStep';
 import CarPicker from '@/components/export/CarPicker';
 import DetailStep, { TYPE_OPTIONS, type DetailForm } from '@/components/export/DetailStep';
+import { useLookup } from '@/components/export/useLookup';
 
 const API = process.env.NEXT_PUBLIC_API_ENDPOINT || 'https://carvior.kr/api/v1';
 
@@ -40,13 +44,42 @@ export default function ExportPage() {
   const [privacyAgreed, setPrivacyAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const lookup = useLookup();
+
+  /**
+   * 조회된 차가 맞다 — 차를 고르는 2단계를 건너뛴다.
+   *
+   * 원부에서 온 차명을 그대로 carModel 로 쓴다. CarPicker 목록(146종)에 없는 이름이어도
+   * 백엔드는 문자열로 받으니 상관없고, 오히려 등록증에 적힌 이름이라 더 정확하다.
+   */
+  const confirmLookup = () => {
+    const v = lookup.vehicle;
+    if (v?.carName) setCarModel(v.carName);
+    if (v?.year) setForm(f => (f.year ? f : { ...f, year: String(v.year) }));
+    setStep(3);
+  };
 
   const submit = async () => {
     setLoading(true);
     try {
+      // 조회로 알아낸 건 접수 담당자가 바로 보도록 메모에 붙인다. 침수·폐차 이력은
+      // 견적이 통째로 달라지는 값이라 빠뜨리면 안 된다.
+      const v = lookup.vehicle;
+      const q = lookup.quick;
+      const found = [
+        v?.carName ? `차명 ${v.carName}` : '',
+        v?.fuel ? `연료 ${v.fuel}` : '',
+        v?.displacement ? `배기량 ${v.displacement}` : '',
+        v?.firstRegisteredAt ? `최초등록 ${v.firstRegisteredAt}` : '',
+        v?.inspectionDue ? `검사만료 ${v.inspectionDue}` : '',
+        q?.flooding === true ? '⚠ 침수 이력 있음' : q?.flooding === false ? '침수 이력 없음' : '',
+        q?.scrap === true ? '⚠ 폐차·사고 처리 이력 있음' : q?.scrap === false ? '폐차·사고 처리 이력 없음' : '',
+      ].filter(Boolean);
+
       const memo = [
         form.memo.trim(),
         `소유자명: ${owner.trim()}`,
+        found.length ? `[조회 결과] ${found.join(' / ')}` : '',
         wantInspection ? '[검차 희망] 정확한 수출 견적을 위해 검차를 함께 신청하셨습니다.' : '',
       ].filter(Boolean).join('\n');
 
@@ -122,7 +155,11 @@ export default function ExportPage() {
           <PlateStep
             carNumber={carNumber} owner={owner}
             onChange={p => { if (p.carNumber !== undefined) setCarNumber(p.carNumber); if (p.owner !== undefined) setOwner(p.owner); }}
-            onNext={() => setStep(2)}
+            state={lookup.state} quick={lookup.quick} vehicle={lookup.vehicle} error={lookup.error}
+            onLookup={() => lookup.start(carNumber, owner)}
+            onRetry={() => { lookup.reset(); lookup.start(carNumber, owner); }}
+            onConfirm={confirmLookup}
+            onManual={() => setStep(2)}
           />
         )}
         {step === 2 && (
