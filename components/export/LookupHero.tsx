@@ -83,7 +83,7 @@ export default function LookupHero({
       <div className="bg-white">
         <CarReport
           carNumber={carNumber} owner={owner}
-          vehicle={lookup.vehicle} quick={lookup.quick}
+          vehicle={lookup.vehicle} quick={lookup.quick} cachedAt={lookup.cachedAt}
           onNext={proceed} onManual={onSkip}
           cta={cta} manualLabel={manualLabel}
         />

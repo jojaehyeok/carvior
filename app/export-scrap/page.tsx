@@ -218,7 +218,7 @@ export default function ExportPage() {
       {showReport && (
         <CarReport
           carNumber={carNumber} owner={owner}
-          vehicle={lookup.vehicle} quick={lookup.quick}
+          vehicle={lookup.vehicle} quick={lookup.quick} cachedAt={lookup.cachedAt}
           onNext={acceptReport}
           onManual={() => setStage('picker')}
         />

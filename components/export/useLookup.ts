@@ -52,6 +52,10 @@ export function useLookup() {
   /** STEPS 와 같은 길이. 끝난 항목이 true. */
   const [done, setDone] = useState<boolean[]>([false, false, false, false]);
   const [percent, setPercent] = useState(0);
+  /** 서버가 적어 둔 걸 꺼내 준 경우, 그게 언제 조회한 것인지. */
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
+  /** 서버가 말한 실제 진행률. 중간에 끊겼을 때 몇 할까지 갔는지 보여 주려고 든다. */
+  const [serverProgress, setServerProgress] = useState<number | null>(null);
 
   const alive = useRef(true);
   const busy = useRef(false);
@@ -107,6 +111,8 @@ export function useLookup() {
     setVehicle(null);
     setDone([false, false, false, false]);
     setPercent(0);
+    setCachedAt(null);
+    setServerProgress(null);
 
     void post('/quick', { carNumber })
       .then(q => {
@@ -124,14 +130,25 @@ export function useLookup() {
       const { transactionId } = await post('', { carNumber, ownerName: name });
       if (!transactionId) throw new Error('조회를 접수하지 못했습니다.');
 
-      for (const wait of BACKOFF_MS) {
+      /**
+       * 'cached:' 로 시작하면 서버가 전에 받아 둔 표를 가리킨다. 포인트도 안 나가고
+       * 기다릴 것도 없으니 곧장 한 번만 묻는다.
+       */
+      const fromKept = String(transactionId).startsWith('cached:');
+      const waits = fromKept ? [0] : BACKOFF_MS;
+      let seen = 0;
+
+      for (const wait of waits) {
         await new Promise(r => setTimeout(r, wait));
         if (!alive.current) return;
 
         const r = await post('/result', { transactionId });
+        if (typeof r?.progress === 'number') seen = r.progress;
         if (r?.status === 'SUCCESS' || r?.status === 'PARTIAL_SUCCESS') {
           if (!alive.current) return;
           setVehicle(r.vehicle ?? null);
+          setCachedAt(r.cachedAt ?? null);
+          setServerProgress(typeof r.progress === 'number' ? r.progress : 100);
           mark(2);
           mark(3);
           setPercent(100);
@@ -140,10 +157,12 @@ export function useLookup() {
           return;
         }
         if (r?.status && !['PENDING', 'COLLECTING', 'AUTH_WAITING', 'AUTH_COMPLETED'].includes(r.status)) {
-          throw new Error(r.message || '차량을 찾지 못했습니다.');
+          setServerProgress(seen || null);
+          throw new Error(withProgress(r.message || '차량을 찾지 못했습니다.', seen));
         }
       }
-      throw new Error('조회가 오래 걸립니다. 잠시 후 다시 시도해 주세요.');
+      setServerProgress(seen || null);
+      throw new Error(withProgress('조회가 오래 걸립니다. 잠시 후 다시 시도해 주세요.', seen));
     } catch (e) {
       busy.current = false;
       if (!alive.current) return;
@@ -163,7 +182,15 @@ export function useLookup() {
     setError(null);
     setDone([false, false, false, false]);
     setPercent(0);
+    setCachedAt(null);
+    setServerProgress(null);
   }, []);
 
-  return { state, quick, vehicle, error, done, percent, start, reset };
+  return { state, quick, vehicle, error, done, percent, cachedAt, serverProgress, start, reset };
+}
+
+/** 중간에 끊겼으면 어디까지 갔는지 함께 말한다. 0 이면 붙이지 않는다. */
+function withProgress(message: string, percent: number): string {
+  if (!percent || percent >= 100) return message;
+  return `${message} (${percent}% 까지 받았습니다)`;
 }

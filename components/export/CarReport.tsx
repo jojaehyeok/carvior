@@ -32,6 +32,8 @@ interface Props {
   /** 오른쪽 아래 상자 문구. 수출과 내차팔기가 같은 리포트를 쓰고 끝만 갈라진다. */
   cta?: { kicker?: string; title: string; desc: string; label: string };
   manualLabel?: string;
+  /** 전에 받아 둔 표를 꺼내 준 경우, 그 조회 일자. */
+  cachedAt?: string | null;
 }
 
 const EXPORT_CTA = {
@@ -43,7 +45,7 @@ const EXPORT_CTA = {
 
 export default function CarReport({
   carNumber, owner, vehicle, quick, onNext, onManual,
-  cta = EXPORT_CTA, manualLabel = '다른 차예요 · 직접 고를게요',
+  cta = EXPORT_CTA, manualLabel = '다른 차예요 · 직접 고를게요', cachedAt = null,
 }: Props) {
   const [models, setModels] = useState<CarModel[]>([]);
 
@@ -136,6 +138,12 @@ export default function CarReport({
 
           {owner && (
             <p className="mt-4 text-[11px] text-slate-400">조회 소유자 · {owner}</p>
+          )}
+          {/* 전에 받아 둔 표를 다시 보여 주는 거면 숨기지 않는다 — 언제 본 것인지 밝힌다. */}
+          {cachedAt && (
+            <p className="mt-1 text-[11px] text-slate-400">
+              {new Date(cachedAt).toLocaleDateString('ko-KR')} 에 조회한 결과입니다
+            </p>
           )}
         </section>
 
