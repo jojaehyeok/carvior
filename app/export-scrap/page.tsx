@@ -31,17 +31,13 @@ import CarReport from '@/components/export/CarReport';
 import CarPicker from '@/components/export/CarPicker';
 import DetailStep, { TYPE_OPTIONS, type DetailForm } from '@/components/export/DetailStep';
 import { useLookup } from '@/components/export/useLookup';
+import StoryRow, { StoryPhoto, StoryStack } from '@/components/sell/StoryRow';
+import AppDownload from '@/components/sell/AppDownload';
 
 const API = process.env.NEXT_PUBLIC_API_ENDPOINT || 'https://carvior.kr/api/v1';
 
 type Stage = 'plate' | 'picker' | 'detail';
 
-const REASONS = [
-  { icon: '🌏', title: '수출업자에게 직접 연결', desc: '해외 바이어 네트워크를 가진 수출업자에게 바로 넘겨 국내 시세보다 높은 값을 받으실 수 있습니다.' },
-  { icon: '📋', title: '검차 리포트로 값을 올려요', desc: '수출가는 차 상태에서 갈립니다. 리포트가 있으면 "가서 봐야 안다"며 깎지 못합니다. 영어·러시아어·아랍어 리포트와 수출용 영상까지 그대로 바이어에게 보냅니다.' },
-  { icon: '♻️', title: '폐차도 제값 받고', desc: '단순 폐차가 아니라 부품·고철 시세까지 반영한 견적을 여러 업체에서 비교해 드립니다.' },
-  { icon: '⚡', title: '빠른 견적 · 무료', desc: '차량 정보만 남기시면 영업일 1~2일 안에 담당자가 연락드립니다. 신청 비용은 없습니다.' },
-];
 
 export default function ExportPage() {
   const [stage, setStage] = useState<Stage>('plate');
@@ -252,25 +248,70 @@ export default function ExportPage() {
         </section>
       )}
 
-      {/* 왜 카비어인가 — 조회 전 화면에서만 보인다. 리포트를 읽는 중에 끼어들지 않게. */}
+      {/*
+        왜 카비어인가 — 조회 전 화면에서만 보인다. 리포트를 읽는 중에 끼어들지 않게.
+        내차팔기(/sell)와 같은 골격이다. 줄마다 한쪽은 사진, 한쪽은 글이고
+        다음 줄에서 좌우가 뒤집힌다.
+      */}
       {showPlate && lookup.state === 'idle' && (
-        <section className="px-5 pb-20">
-          <div className="max-w-lg mx-auto">
-            <h2 className="text-lg font-black text-white mb-4 text-center">왜 카비어인가요</h2>
-            <div className="space-y-2.5">
-              {REASONS.map(r => (
-                <div key={r.title} className="flex gap-3.5 p-4 bg-white/[0.04] border border-white/10 rounded-2xl">
-                  <span className="text-xl shrink-0">{r.icon}</span>
-                  <div>
-                    <p className="font-black text-white text-sm mb-1">{r.title}</p>
-                    <p className="text-[12.5px] text-slate-400 leading-relaxed">{r.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="text-center text-slate-500 text-[11px] mt-6">카비어 · 070-4138-2017</p>
-          </div>
-        </section>
+        <>
+          <StoryRow
+            kicker="EXPORT"
+            title={'국내에서 안 팔리는 차도\n밖에서는 팔립니다'}
+            media={<StoryPhoto src="/images/inspection-hero.jpg" alt="카비어 평가사가 차량을 직접 확인하는 모습" />}
+            body={
+              <>
+                <p className="mb-3">
+                  연식이 오래됐거나 주행거리가 많아 국내 시세가 바닥인 차도,
+                  해외 바이어에게는 값이 다릅니다.
+                </p>
+                <p>
+                  <b className="text-zinc-800">해외 네트워크를 가진 수출업자에게 바로 넘깁니다.</b>{' '}
+                  중간에 한 번 더 거치지 않습니다.
+                </p>
+              </>
+            }
+          />
+
+          <StoryRow
+            flip
+            bg
+            kicker="REPORT"
+            title={'"가서 봐야 안다"는\n말을 막아 줍니다'}
+            media={<StoryPhoto src="/images/diagnostic-2.jpg" alt="도막측정기로 도장 두께를 재는 모습" />}
+            body={
+              <>
+                <p className="mb-3">
+                  수출가는 차 상태에서 갈립니다. 상태를 모르면 바이어는 일단 깎고 봅니다.
+                </p>
+                <p>
+                  카비어 평가사가 도막 두께까지 숫자로 재서 리포트로 남깁니다.{' '}
+                  <b className="text-zinc-800">영어·러시아어·아랍어 리포트와 수출용 영상을 그대로
+                  바이어에게 보냅니다.</b>
+                </p>
+              </>
+            }
+          />
+
+          <StoryStack
+            kicker="SCRAP"
+            title={'폐차도\n제값 받고 보내세요'}
+            body={
+              <>
+                <p className="mb-3">
+                  굴러가지 않는 차라고 다 같은 값이 아닙니다. 부품과 고철 시세에 따라
+                  업체마다 부르는 값이 다릅니다.
+                </p>
+                <p>
+                  <b className="text-zinc-800">여러 업체 견적을 모아 비교해 드립니다.</b>{' '}
+                  신청은 무료이고, 영업일 1~2일 안에 담당자가 연락드립니다.
+                </p>
+              </>
+            }
+          />
+
+          <AppDownload />
+        </>
       )}
     </main>
   );

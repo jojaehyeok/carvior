@@ -11,21 +11,13 @@
  * 남의 사진으로 "직접 본다"를 말하면 그 말부터 거짓이 된다.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import LookupHero from '@/components/export/LookupHero';
 import StoryRow, { StoryPhoto, StoryStack } from '@/components/sell/StoryRow';
 import Reveal from '@/components/sell/Reveal';
 import InspectedModels from '@/components/sell/InspectedModels';
 import AppDownload from '@/components/sell/AppDownload';
-
-const STEPS = [
-  { num: '01', icon: '📝', title: '차량 정보 입력', desc: '차종, 연식, 주행거리, 가격 등 기본 정보를 입력합니다. 5분이면 충분해요.' },
-  { num: '02', icon: '📸', title: '사진 첨부', desc: '외관, 실내, 엔진룸 사진을 등록합니다. 사진이 많을수록 딜러의 신뢰도가 높아져요.' },
-  { num: '03', icon: '✅', title: '카비어 검토', desc: '등록 신청 후 1~2 영업일 내에 카비어가 검토하고 스토어에 등록합니다.' },
-  { num: '04', icon: '🤝', title: '딜러 연락', desc: '스토어에 노출된 매물을 본 딜러들이 직접 연락해 최고가를 제시합니다.' },
-  { num: '05', icon: '💰', title: '최고가에 판매', desc: '가장 좋은 조건을 선택해 판매 완료. 수수료 없이 직접 거래합니다.' },
-];
 
 const FAQS = [
   { q: '등록 비용이 있나요?', a: '등록비는 없습니다. 딜러와 직접 거래 시에도 별도 수수료는 없습니다.' },
@@ -39,15 +31,8 @@ const FAQS = [
 export default function SellPage() {
   const router = useRouter();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [scrolled, setScrolled] = useState(false);
   /** 조회가 돌거나 리포트가 떠 있으면 아래 설명은 걷어낸다 — 자기 차를 보는 중에 끼어들지 않게. */
   const [lookupBusy, setLookupBusy] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 200);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   return (
     <div className="min-h-screen bg-white font-sans antialiased">
@@ -184,41 +169,6 @@ export default function SellPage() {
         }
       />
 
-      {/* ── 이용 방법 ── */}
-      <section className="bg-zinc-50">
-        <div className="max-w-2xl mx-auto px-5 py-16 md:py-20">
-          <Reveal dir="up">
-            <p className="text-[11px] font-bold text-violet-600 tracking-widest uppercase text-center mb-2.5">HOW IT WORKS</p>
-            <h3 className="text-[24px] md:text-[30px] font-black text-zinc-900 text-center mb-2 leading-tight">
-              이용방법, 어렵지 않아요
-            </h3>
-            <p className="text-zinc-400 text-sm text-center mb-10">5단계, 5분이면 완료</p>
-          </Reveal>
-
-          {STEPS.map((step, i) => (
-            <Reveal key={step.num} dir="up" delay={i * 80}>
-              <div className="flex gap-4">
-                <div className="flex flex-col items-center">
-                  <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs border-2 flex-shrink-0 z-10 ${
-                    i === 0 ? 'bg-violet-600 border-violet-600 text-white' : 'bg-white border-zinc-200 text-zinc-400'
-                  }`}>
-                    {step.num}
-                  </div>
-                  {i < STEPS.length - 1 && <div className="flex-1 w-px my-1 bg-zinc-200" style={{ minHeight: '28px' }} />}
-                </div>
-                <div className="pb-7 pt-1">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className="text-base">{step.icon}</span>
-                    <p className={`font-extrabold text-sm ${i === 0 ? 'text-violet-700' : 'text-zinc-700'}`}>{step.title}</p>
-                  </div>
-                  <p className="text-xs text-zinc-400 leading-relaxed">{step.desc}</p>
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
       {/* ── FAQ ── */}
       <section className="bg-white">
         <div className="max-w-2xl mx-auto px-5 py-16 md:py-20">
@@ -249,20 +199,6 @@ export default function SellPage() {
 
       <AppDownload />
 
-      {/* ── 플로팅 CTA ── */}
-      <div className={`fixed bottom-5 left-0 right-0 px-4 z-40 transition-all duration-300 ${
-        scrolled ? 'translate-y-0 opacity-100' : 'translate-y-24 opacity-0 pointer-events-none'
-      }`}>
-        <div className="max-w-xl mx-auto">
-          <button
-            onClick={() => router.push('/sell/register')}
-            className="w-full py-4 bg-violet-600 hover:bg-violet-500 active:scale-[0.98] text-white font-extrabold text-base rounded-2xl shadow-2xl shadow-violet-900/50 transition-all flex items-center justify-center gap-3 border border-violet-500/30"
-          >
-            <span>등록하기</span>
-            <span className="bg-white/20 rounded-full px-2.5 py-0.5 text-xs font-black">0원</span>
-          </button>
-        </div>
-      </div>
       </>)}
 
     </div>
