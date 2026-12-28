@@ -195,7 +195,7 @@ export default function SimpleRequestByCompanyPage() {
     const checkDuplicateCar = async (carNum: string) => {
         if (carNum.length < 7) return;
         try {
-            const res = await fetch(`https://carvior.store/api/v1/external/request/check-duplicate?carNumber=${encodeURIComponent(carNum)}`);
+            const res = await fetch(`https://carvior.kr/api/v1/external/request/check-duplicate?carNumber=${encodeURIComponent(carNum)}`);
             const result = await res.json();
             if (result.isDuplicate) {
                 setCarError('이미 신청된 차량입니다. 기존 진단이 완료된 후 신청 가능합니다.');
@@ -389,7 +389,7 @@ export default function SimpleRequestByCompanyPage() {
                 carNumber: formData.carNumber || '미정',
                 carOwner: formData.carOwner || '미정',
             };
-            const dbResponse = await fetch('https://carvior.store/api/v1/external/request', {
+            const dbResponse = await fetch('https://carvior.kr/api/v1/external/request', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

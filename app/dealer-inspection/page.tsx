@@ -18,7 +18,7 @@ import { getCurrentAddress } from '@/lib/currentLocation';
 import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
 import { UNION_FREE_LIMIT, UNION_MEMBER_PRICE } from '@/lib/inspectionPricing';
 
-const API = 'https://carvior.store/api/v1';
+const API = 'https://carvior.kr/api/v1';
 
 // 안내문과 같은 값이어야 한다. 거리 할증은 백엔드(distance-estimate)가 계산한다.
 //

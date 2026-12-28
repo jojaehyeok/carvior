@@ -348,7 +348,7 @@ function SelfRegisterForm() {
       const resized = await resizeImage(file, 1200, 0.85);
       const formData = new FormData();
       formData.append('file', resized, 'registration.jpg');
-      const res = await fetch('https://carvior.store/api/v1/external/ocr/registration', {
+      const res = await fetch('https://carvior.kr/api/v1/external/ocr/registration', {
         method: 'POST',
         body: formData,
       });
@@ -425,7 +425,7 @@ function SelfRegisterForm() {
       formData.append('category', catKey);
       formData.append('requestId', requestId);
       try {
-        const res = await fetch('https://carvior.store/api/v1/external/inspection/upload', {
+        const res = await fetch('https://carvior.kr/api/v1/external/inspection/upload', {
           method: 'POST',
           body: formData,
         });

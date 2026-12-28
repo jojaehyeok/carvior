@@ -133,7 +133,7 @@ function SoldCard({ car }: { car: StoreItem }) {
 
   const sendAlert = () => {
     if (!contact.trim()) return;
-    fetch('https://carvior.store/api/v1/admin/notify/waitlist', {
+    fetch('https://carvior.kr/api/v1/admin/notify/waitlist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contact, carTitle: car.titleKo, category: car.category }),

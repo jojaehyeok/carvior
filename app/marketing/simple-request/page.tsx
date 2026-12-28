@@ -102,7 +102,7 @@ export default function SimpleRequestPage() {
 
         try {
             // 컨트롤러 경로와 맞춤: /v1/external/request/check-duplicate
-            const res = await fetch(`https://carvior.store/api/v1/external/request/check-duplicate?carNumber=${encodeURIComponent(carNum)}`);
+            const res = await fetch(`https://carvior.kr/api/v1/external/request/check-duplicate?carNumber=${encodeURIComponent(carNum)}`);
             const result = await res.json();
 
             if (result.isDuplicate) {
@@ -173,7 +173,7 @@ export default function SimpleRequestPage() {
                 carNumber: formData.carNumber || '미정',
                 carOwner: formData.carOwner || '미정',
             };
-            const dbResponse = await fetch('https://carvior.store/api/v1/external/request', {
+            const dbResponse = await fetch('https://carvior.kr/api/v1/external/request', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ...submitData, source: 'SIMPLE_FORM' }),

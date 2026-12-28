@@ -69,7 +69,7 @@ export default function HomePage() {
   const isDealer = isApprovedDealer(session ?? null);
 
   useEffect(() => {
-    fetch('https://carvior.store/api/v1/reviews')
+    fetch('https://carvior.kr/api/v1/reviews')
       .then(r => r.json())
       .then((data: Review[]) => setReviews(Array.isArray(data) ? data.filter(r => r.rating >= 4) : []))
       .catch(() => setReviews([]));
@@ -400,7 +400,7 @@ export default function HomePage() {
                     className="bg-violet-600 hover:bg-violet-500 text-white font-black px-6 py-3.5 rounded-xl text-sm transition-colors">
                     상사 프로그램 보기 →
                   </Link>
-                  <a href="https://biz.carvior.store" target="_blank" rel="noopener noreferrer"
+                  <a href="https://biz.carvior.kr" target="_blank" rel="noopener noreferrer"
                     className="bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 font-bold px-6 py-3.5 rounded-xl text-sm transition-colors">
                     화면 둘러보기
                   </a>

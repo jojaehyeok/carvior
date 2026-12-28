@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const BACKEND_URL = 'https://carvior.store/api/v1';
+const BACKEND_URL = 'https://carvior.kr/api/v1';
 const INTERNAL_KEY = process.env.STORE_ITEMS_INTERNAL_KEY ?? '';
 
 // GET /api/admin/inspection?bookingId=123 — 진단 리포트 원본(사진 등)은 관리자 대시보드 전용

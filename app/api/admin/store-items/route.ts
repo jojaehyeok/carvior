@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
 
     // 관리자 SMS (fire-and-forget)
     const priceMan = newItem.priceKRW ? Math.round(newItem.priceKRW / 10_000) : 0;
-    fetch('https://carvior.store/api/v1/admin/notify/self-register', {
+    fetch('https://carvior.kr/api/v1/admin/notify/self-register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

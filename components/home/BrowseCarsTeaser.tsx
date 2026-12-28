@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AutoScrollRail } from '@/components/AutoScrollRail';
 
-const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.store/api/v1';
+const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.kr/api/v1';
 
 /** 초당 흐르는 픽셀. 읽을 수 있을 만큼 느려야 한다 — 빠르면 그냥 광고 배너가 된다. */
 const SPEED_PX_PER_SEC = 32;

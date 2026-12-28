@@ -56,7 +56,7 @@ export default function InspectionCancelPage() {
       if (name.trim()) params.set("name", name.trim());
       if (contact.trim()) params.set("contact", contact.trim());
       const res = await fetch(
-        `https://carvior.store/api/v1/external/request/lookup-by-name?${params.toString()}`,
+        `https://carvior.kr/api/v1/external/request/lookup-by-name?${params.toString()}`,
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "일치하는 예약을 찾을 수 없습니다.");
@@ -74,7 +74,7 @@ export default function InspectionCancelPage() {
     setError(null);
     try {
       const res = await fetch(
-        `https://carvior.store/api/v1/external/request/${booking.id}/self-cancel`,
+        `https://carvior.kr/api/v1/external/request/${booking.id}/self-cancel`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },

@@ -18,7 +18,7 @@ import ReportModal from '@/components/ReportModal';
 import CarOptionList from '@/components/CarOptionList';
 import { tokenErrorMessage, useApiToken } from '@/lib/useApiToken';
 
-const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.store/api/v1';
+const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.kr/api/v1';
 
 interface Listing {
   id: number;

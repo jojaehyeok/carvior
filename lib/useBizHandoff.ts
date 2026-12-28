@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useApiToken } from '@/lib/useApiToken';
 
 /** 카비어 비즈 주소 — 환경에 따라 달라서 env 로 둔다. */
-export const BIZ_URL = process.env.NEXT_PUBLIC_BIZ_URL || 'https://biz.carvior.store';
+export const BIZ_URL = process.env.NEXT_PUBLIC_BIZ_URL || 'https://biz.carvior.kr';
 
 /*
   카비어 비즈로 로그인된 채 넘어간다.

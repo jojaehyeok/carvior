@@ -16,7 +16,7 @@ const REASONS: { code: string; label: string }[] = [
   { code: 'other', label: '기타' },
 ];
 
-const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.store/api/v1';
+const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.kr/api/v1';
 
 export default function ReportModal({
   targetType,

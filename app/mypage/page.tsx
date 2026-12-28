@@ -412,7 +412,7 @@ export default function MypagePage() {
       try { localStorage.setItem('soldRating', JSON.stringify(next)); } catch {}
       return next;
     });
-    fetch('https://carvior.store/api/v1/admin/notify/seller-rating', {
+    fetch('https://carvior.kr/api/v1/admin/notify/seller-rating', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ carNumber: item.carNumber, title: item.titleKo, stars }),

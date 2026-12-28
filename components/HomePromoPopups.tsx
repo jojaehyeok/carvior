@@ -6,7 +6,7 @@
   들어오자마자 창이 뜨는 대신 화면에서 바로 찾게 한다는 원래 판단으로 돌아왔다.
   알릴 것은 홈 하단 공지사항(components/home/NoticeAndFaq)과 /notice 에 쌓는다.
 
-  검차 선착순 안내 팝업은 carvior.store 가 아니라 biz.carvior.store(상사 통합관리)
+  검차 선착순 안내 팝업은 carvior.kr 가 아니라 biz.carvior.kr(상사 통합관리)
   에 올라가 있다 — 보는 사람이 거기에 있어서다.
 
   세 컴포넌트(CorporateNoticePopup / InspectionPromoPopup / DealerPartnershipPopup)는

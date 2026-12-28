@@ -865,7 +865,7 @@ export default function PublicReportPage() {
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
-    const url = `https://carvior.store/api/v1/external/inspection/report/by-hash/${id}${lang !== "ko" ? `?lang=${lang}` : ""}`;
+    const url = `https://carvior.kr/api/v1/external/inspection/report/by-hash/${id}${lang !== "ko" ? `?lang=${lang}` : ""}`;
     fetch(url, { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw new Error();
@@ -1601,7 +1601,7 @@ export default function PublicReportPage() {
             제외되고 1,2,3...번 순서로 이름 붙여 압축됨 */}
         {!isSample && (
         <a
-          href={`https://carvior.store/api/v1/external/inspection/report/by-hash/${id}/zip`}
+          href={`https://carvior.kr/api/v1/external/inspection/report/by-hash/${id}/zip`}
           className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white transition-all duration-150 bg-emerald-700 rounded-full shadow-lg hover:bg-emerald-800 ${
             fabOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"
           }`}

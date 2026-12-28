@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 
-const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.store/api/v1';
+const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.kr/api/v1';
 
 const fmtPhone = (v: string) => {
   const n = v.replace(/[^0-9]/g, '').slice(0, 11);

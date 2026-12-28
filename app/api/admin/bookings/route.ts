@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const BACKEND_URL = 'https://carvior.store/api/v1';
+const BACKEND_URL = 'https://carvior.kr/api/v1';
 const INTERNAL_KEY = process.env.STORE_ITEMS_INTERNAL_KEY ?? '';
 
 // 예약 원본 데이터(차량번호·주소 등)는 관리자 대시보드 전용 — 일반 공개 API 아님

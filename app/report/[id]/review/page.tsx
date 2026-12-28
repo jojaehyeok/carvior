@@ -28,7 +28,7 @@ export default function ReportReviewPage() {
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
-    fetch(`https://carvior.store/api/v1/external/inspection/report/by-hash/${id}`, { signal: controller.signal })
+    fetch(`https://carvior.kr/api/v1/external/inspection/report/by-hash/${id}`, { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw new Error();
         return r.json();
@@ -52,7 +52,7 @@ export default function ReportReviewPage() {
       form.append("comment", comment);
       photos.forEach((f) => form.append("photos", f));
 
-      const res = await fetch("https://carvior.store/api/v1/reviews", { method: "POST", body: form });
+      const res = await fetch("https://carvior.kr/api/v1/reviews", { method: "POST", body: form });
       if (res.status === 409) setStatus("duplicate");
       else if (!res.ok) throw new Error();
       else setStatus("done");

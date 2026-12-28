@@ -106,12 +106,18 @@ export default function NoticePage() {
         </article>
 
         {/*
-          도메인 이전 안내 (2026-12-04).
-          지금 상태: carvior.kr의 A레코드와 인증서(carvior.kr / www.carvior.kr)는 붙었고,
-          서버는 carvior.kr → carvior.store 로 301을 돌려보내고 있다. 즉 새 주소로 들어와도
-          서비스는 정상이고 주소창만 .store로 바뀐다.
-          ⚠ 이 공지는 "두 주소 모두 접속된다"까지만 말한다 — 전환 날짜를 못 박으면
-             리디렉션 방향을 뒤집기 전까지 공지가 거짓말이 된다.
+          도메인 이전 안내 — 2026-12-28 고쳐 씀.
+
+          12/04 판에는 "두 주소 모두 정상 접속됩니다 / 지금 하실 일은 없습니다" 라고
+          적혀 있었다. 그때는 맞는 말이었다. 그런데 carvior.store 를 **연장하지 않기로**
+          해서 2026-12-29 에 만료된다. 만료되면 그 주소는 리다이렉트도 못 한다 —
+          도메인 자체가 우리 손을 떠나기 때문이다.
+
+          ⚠ 그래서 "기존 주소도 열린다" 는 문장을 전부 걷어냈다. 그대로 두면 공지가
+            고객에게 거짓말을 한다. 지금은 **날짜를 못 박고, 하셔야 할 일을 적는다.**
+
+          ⚠ 이미 카톡으로 나간 리포트 링크는 carvior.store/report/… 다. 경로는 그대로라
+            주소만 .kr 로 바꾸면 열린다 — 그 방법을 공지에 적어 둔다.
         */}
         <article className="bg-white rounded-2xl border border-blue-200 shadow-sm overflow-hidden mb-8">
           <header className="px-7 py-6 border-b border-blue-100 bg-blue-50/40">
@@ -119,18 +125,19 @@ export default function NoticePage() {
               <span className="text-[11px] font-black text-blue-700 bg-white border border-blue-200 px-2.5 py-1 rounded-full">
                 중요
               </span>
-              <time className="text-xs text-gray-400" dateTime="2026-12-04">2026. 12. 4.</time>
+              <time className="text-xs text-gray-400" dateTime="2026-12-28">2026. 12. 28.</time>
             </div>
             <h2 className="text-2xl font-black text-gray-900">
-              홈페이지 주소가 <span className="text-blue-600">carvior.kr</span> 로 바뀝니다
+              12월 29일부터 홈페이지 주소가 <span className="text-blue-600">carvior.kr</span> 하나로 바뀝니다
             </h2>
           </header>
 
           <div className="px-7 py-7">
             <p className="text-[15px] leading-relaxed text-gray-700 mb-7">
               카비어를 이용해 주시는 고객·딜러 여러분께 감사드립니다.<br />
-              카비어 홈페이지 주소를 <strong className="font-bold">carvior.store</strong> 에서{' '}
-              <strong className="font-bold text-blue-600">carvior.kr</strong> 로 이전합니다.
+              <strong className="font-bold">2026년 12월 29일</strong>부터 기존 주소{' '}
+              <strong className="font-bold">carvior.store</strong> 는 더 이상 접속되지 않습니다.
+              앞으로는 <strong className="font-bold text-blue-600">carvior.kr</strong> 로 들어와 주세요.
             </p>
 
             <div className="rounded-xl border border-gray-200 overflow-hidden mb-7">
@@ -138,29 +145,40 @@ export default function NoticePage() {
                 <div className="bg-gray-50 px-4 py-3 font-bold text-gray-500 border-b border-gray-100">새 주소</div>
                 <div className="px-4 py-3 border-b border-gray-100 font-bold text-blue-600">https://carvior.kr</div>
                 <div className="bg-gray-50 px-4 py-3 font-bold text-gray-500 border-b border-gray-100">기존 주소</div>
-                <div className="px-4 py-3 border-b border-gray-100 text-gray-700">https://carvior.store</div>
-                <div className="bg-gray-50 px-4 py-3 font-bold text-gray-500">현재 상태</div>
-                <div className="px-4 py-3 text-gray-700">두 주소 모두 정상 접속됩니다</div>
+                <div className="px-4 py-3 border-b border-gray-100 text-gray-700">
+                  https://carvior.store — <strong className="font-bold text-red-600">12월 29일 종료</strong>
+                </div>
+                <div className="bg-gray-50 px-4 py-3 font-bold text-gray-500">바뀌는 것</div>
+                <div className="px-4 py-3 text-gray-700">주소만 바뀝니다. 예약·리포트·계정은 그대로입니다</div>
               </div>
             </div>
 
-            <div className="space-y-2 text-[15px] leading-relaxed text-gray-700 mb-7">
+            <div className="space-y-3 text-[15px] leading-relaxed text-gray-700 mb-7">
               <p>
-                <strong className="font-bold">지금 하실 일은 없습니다.</strong> 두 주소 모두 같은 사이트로
-                연결되며, 기존 주소로 저장해 두신 즐겨찾기와 링크도 그대로 동작합니다.
+                <strong className="font-bold">즐겨찾기를 새 주소로 바꿔 주세요.</strong> 기존 주소로
+                저장해 두신 즐겨찾기는 29일부터 열리지 않습니다.
+              </p>
+              <p>
+                <strong className="font-bold">이미 받으신 진단 리포트 링크는 주소만 바꾸면 그대로 열립니다.</strong><br />
+                받으신 링크에서 <span className="font-mono text-[13px] bg-gray-100 px-1.5 py-0.5 rounded">carvior.store</span>{' '}
+                부분만 <span className="font-mono text-[13px] bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">carvior.kr</span>{' '}
+                로 고쳐서 들어오시면 됩니다. 뒤쪽은 그대로 두세요. 리포트가 사라지거나 바뀌는 것은 없습니다.
               </p>
               <p>
                 <strong className="font-bold">진단 예약·리포트·계정은 전부 그대로입니다.</strong> 이전으로
-                사라지거나 다시 가입해야 하는 것은 없습니다. 이미 받으신 진단 리포트 링크도 계속 열립니다.
+                사라지거나 다시 가입해야 하는 것은 없습니다.
               </p>
               <p>
-                이전이 끝나면 기존 주소로 들어오셔도 새 주소로 자동 연결됩니다. 새로 저장하실 때는{' '}
-                <strong className="font-bold text-blue-600">carvior.kr</strong> 을 써 주시면 좋습니다.
+                <strong className="font-bold">카비어 앱을 쓰시는 평가사·딜러분은 앱을 꼭 업데이트해 주세요.</strong>{' '}
+                예전 버전은 29일부터 접속이 되지 않습니다. 업데이트가 어려우시면 아래로 연락 주세요.
               </p>
               <p className="text-sm text-gray-500">
                 ※ 카비어는 어떤 경우에도 문자·메신저로 <strong className="font-bold">계좌번호 변경이나 송금을
                 요구하지 않습니다.</strong> 주소 이전을 빙자한 사칭 연락에 주의해 주세요.
                 입금 계좌는 홈페이지에 표시된 <strong className="font-bold">농축협 351-1415-1061-83 (카비어 주식회사)</strong> 한 곳뿐입니다.
+              </p>
+              <p className="text-sm text-gray-500">
+                문의: 카비어 운영 ☎ 010-2285-6017
               </p>
             </div>
 

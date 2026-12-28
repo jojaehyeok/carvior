@@ -10,7 +10,7 @@ function openChannelTalk() {
 }
 
 const FEATURES = [
-  { icon: '🔗', title: '우리 회사 전용 URL', desc: '가입 즉시 "carvior.store/diagnosis/우리회사" 전용 페이지가 생겨요. 코드 작업, 대기 기간 없이 바로 씁니다.' },
+  { icon: '🔗', title: '우리 회사 전용 URL', desc: '가입 즉시 "carvior.kr/diagnosis/우리회사" 전용 페이지가 생겨요. 코드 작업, 대기 기간 없이 바로 씁니다.' },
   { icon: '📋', title: '신청내역 한눈에', desc: '우리 회사가 요청한 검차 건들만 모아서 보여드려요. 상태(대기·진행·완료)까지 실시간 확인 가능.' },
   { icon: '📄', title: '리포트 모아보기', desc: '완료된 진단 리포트를 건마다 찾아다닐 필요 없이 한 화면에서 모아볼 수 있어요.' },
   { icon: '✍️', title: '계약 정보 관리', desc: '계약자성함·구전 등 우리 쪽 거래 진행 정보를 직접 기록하고 관리할 수 있어요.' },

@@ -28,7 +28,7 @@ import {
   CarOrigin, EV_SURCHARGE, INSPECTION_TYPES, InspectionType, UNION_MEMBER_PRICE, classesFor, priceFor,
 } from '@/lib/inspectionPricing';
 
-const API = 'https://carvior.store/api/v1';
+const API = 'https://carvior.kr/api/v1';
 
 const TIME_SLOTS = [
   '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30',

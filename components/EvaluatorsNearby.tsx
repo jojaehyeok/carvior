@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react';
  * 판정 기준은 자동배정(tryAutoAssign)과 같은 함수라, 여기 뜬 사람은 실제 배정 후보다.
  */
 
-const API = 'https://carvior.store/api/v1';
+const API = 'https://carvior.kr/api/v1';
 
 export interface AreaDriver {
   name: string;

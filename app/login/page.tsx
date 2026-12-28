@@ -24,7 +24,7 @@ function readSavedEmail() {
  * 탭은 로그인 방식이 아니라 **누구인가**로 나눈다.
  *
  * 일반 회원과 딜러는 같은 문으로 들어오지만 들어와서 쓰는 게 다르고, 상사 대표님은
- * 아예 다른 문(biz.carvior.store)으로 가신다. 처음 온 사람이 막히는 자리가 거기다 —
+ * 아예 다른 문(biz.carvior.kr)으로 가신다. 처음 온 사람이 막히는 자리가 거기다 —
  * 상사 계정으로 여기서 아무리 눌러도 안 들어와진다.
  */
 const TABS: { key: Tab; label: string; Icon: typeof UserIcon }[] = [
@@ -139,7 +139,7 @@ export default function LoginPage() {
                 따로 로그인합니다. 대표님·사무장님·직원 계정 모두 그쪽입니다.
               </p>
               <a
-                href="https://biz.carvior.store"
+                href="https://biz.carvior.kr"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-violet-600 text-[14px] font-bold text-white transition hover:bg-violet-700"

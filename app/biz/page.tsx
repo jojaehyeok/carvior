@@ -15,7 +15,7 @@ import AppFooter from '@/components/footermodal';
   그 답을 맨 위에서 먼저 한다.
 
   ⚠ 지금은 상사를 한 곳씩 연다(테넌트 분리가 Employee까지만 돼 있다). 그래서 버튼이
-  "바로 시작"이 아니라 "개설 신청"이다. 신청은 biz.carvior.store 로그인 화면에서 폼으로 받고,
+  "바로 시작"이 아니라 "개설 신청"이다. 신청은 biz.carvior.kr 로그인 화면에서 폼으로 받고,
   상사는 사람이 확인하고 연다. 열 수 없는 걸 열린 것처럼 적으면 안 된다.
 */
 
@@ -136,7 +136,7 @@ export default function BizPage() {
 
             <div className="flex flex-wrap gap-3">
               <a
-                href="https://biz.carvior.store"
+                href="https://biz.carvior.kr"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="bg-violet-600 hover:bg-violet-500 text-white font-black px-7 py-3.5 rounded-xl text-sm transition-colors"
@@ -144,7 +144,7 @@ export default function BizPage() {
                 상사 개설 신청하기 →
               </a>
               <a
-                href="https://biz.carvior.store"
+                href="https://biz.carvior.kr"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="bg-white hover:bg-violet-50 border border-violet-200 text-violet-700 font-bold px-7 py-3.5 rounded-xl text-sm transition-colors"
@@ -320,7 +320,7 @@ export default function BizPage() {
           </p>
           <div className="flex flex-wrap justify-center gap-3 mt-7">
             <a
-              href="https://biz.carvior.store"
+              href="https://biz.carvior.kr"
               target="_blank"
               rel="noopener noreferrer"
               className="bg-violet-600 hover:bg-violet-700 text-white font-black px-7 py-3.5 rounded-xl text-sm transition-colors"

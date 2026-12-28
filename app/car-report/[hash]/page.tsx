@@ -63,7 +63,7 @@ export default function CarReportViewPage() {
 
   useEffect(() => {
     if (!hash) return;
-    fetch(`https://carvior.store/api/v1/external/inspection/report/by-hash/${hash}`)
+    fetch(`https://carvior.kr/api/v1/external/inspection/report/by-hash/${hash}`)
       .then(r => r.ok ? r.json() : null)
       .then(setData)
       .catch(() => setData(null))

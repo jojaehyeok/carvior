@@ -17,7 +17,7 @@ import SideRail from '@/components/SideRail';
 import { clsx } from 'clsx';
 import HeartButton from '@/components/HeartButton';
 
-const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.store/api/v1';
+const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.kr/api/v1';
 
 const CATEGORIES = ['전체', '경차', '소형차', '중형', '대형', 'SUV', 'RV', '세단', '해치백'];
 const FUELS = ['전체', '가솔린', '디젤', 'LPG', '하이브리드', '전기'];
