@@ -1,29 +1,40 @@
 'use client';
 
 /**
- * 내 차 수출 — 차량번호부터 시작하는 세 단계.
+ * 내 차 수출 — 차번호 한 칸에서 시작한다.
  *
- * 전에는 긴 폼 하나였다. 차 정보를 한 화면에서 다 받으니 쓰다가 그만두는 분이 많았다.
- * 1) 차량번호·소유자명 → 2) 차 고르기 → 3) 나머지, 로 쪼갠다.
+ * 흐름은 이렇다.
  *
- * 1단계에서 등록원부(APICK)를 실제로 조회한다. 차명·연식이 나오면 2단계를 건너뛰고
- * 바로 3단계로 간다 — 이미 아는 걸 또 고르게 할 이유가 없다. 조회가 실패하거나 차가
- * 다르면 그때 CarPicker 로 간다. 침수·폐차사고 이력도 같이 보고 메모에 붙여 둔다.
+ *   plate    차번호만 받는다 (어두운 화면)
+ *   ↓ 조회 시작 — 침수·폐차는 번호만으로 바로 간다
+ *   progress 도는 동안 소유자명을 모달로 묻는다 (어두운 화면)
+ *   ↓
+ *   report   조회 결과 리포트 (밝은 화면)
+ *   ↓
+ *   detail   연락처와 나머지
  *
- * ⚠ 조회는 유료다(원부 80P + 침수·폐차 60P ≈ 150원). 그래서 버튼을 눌러야 나가고,
- *   훅과 서버 양쪽에 중복·과다 호출 자물쇠가 있다. 자동으로 부르지 말 것.
+ * 조회가 안 되거나 다른 차면 picker 로 빠져 직접 고른다. 조회는 거들 뿐이고, 접수는
+ * 어떻게든 받아야 한다 — 여기서 막으면 희귀차·화물이 통째로 빠진다.
+ *
+ * ⚠ 조회는 유료다(원부 80P + 침수·폐차 60P ≈ 150원). 버튼을 눌러야만 나가고, 훅과
+ *   서버 양쪽에 중복·과다 호출 자물쇠가 있다. 자동으로 부르지 말 것.
  *
  * 접수는 기존 그대로 source='EXPORT_SCRAP_QUOTE' 로 buyer-request 에 들어간다.
  * 백엔드·대시보드를 건드리지 않으려고 출처를 바꾸지 않았다.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PlateStep from '@/components/export/PlateStep';
+import OwnerModal from '@/components/export/OwnerModal';
+import LookupProgress from '@/components/export/LookupProgress';
+import CarReport from '@/components/export/CarReport';
 import CarPicker from '@/components/export/CarPicker';
 import DetailStep, { TYPE_OPTIONS, type DetailForm } from '@/components/export/DetailStep';
 import { useLookup } from '@/components/export/useLookup';
 
 const API = process.env.NEXT_PUBLIC_API_ENDPOINT || 'https://carvior.kr/api/v1';
+
+type Stage = 'plate' | 'picker' | 'detail';
 
 const REASONS = [
   { icon: '🌏', title: '수출업자에게 직접 연결', desc: '해외 바이어 네트워크를 가진 수출업자에게 바로 넘겨 국내 시세보다 높은 값을 받으실 수 있습니다.' },
@@ -33,7 +44,7 @@ const REASONS = [
 ];
 
 export default function ExportPage() {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [stage, setStage] = useState<Stage>('plate');
   const [carNumber, setCarNumber] = useState('');
   const [owner, setOwner] = useState('');
   const [carModel, setCarModel] = useState('');
@@ -44,19 +55,45 @@ export default function ExportPage() {
   const [privacyAgreed, setPrivacyAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [askOwner, setAskOwner] = useState(false);
+
   const lookup = useLookup();
 
   /**
-   * 조회된 차가 맞다 — 차를 고르는 2단계를 건너뛴다.
-   *
-   * 원부에서 온 차명을 그대로 carModel 로 쓴다. CarPicker 목록(146종)에 없는 이름이어도
-   * 백엔드는 문자열로 받으니 상관없고, 오히려 등록증에 적힌 이름이라 더 정확하다.
+   * 소유자명은 조회가 이미 시작된 뒤에 들어온다. 훅은 그걸 promise 로 기다리고,
+   * 모달이 답하면 여기서 resolve 한다. 닫으면 reject — 훅이 'CANCEL' 로 알아듣는다.
    */
-  const confirmLookup = () => {
+  const pending = useRef<{ res: (v: string) => void; rej: (e: Error) => void } | null>(null);
+
+  const startLookup = () => {
+    lookup.start(carNumber.trim(), () =>
+      new Promise<string>((res, rej) => {
+        pending.current = { res, rej };
+        setAskOwner(true);
+      }),
+    );
+  };
+
+  const answerOwner = (v: string) => {
+    setOwner(v);
+    setAskOwner(false);
+    pending.current?.res(v);
+    pending.current = null;
+  };
+
+  const cancelOwner = () => {
+    setAskOwner(false);
+    pending.current?.rej(new Error('CANCEL'));
+    pending.current = null;
+    setStage('picker');
+  };
+
+  /** 리포트의 차를 그대로 쓴다. 원부 차명이 등록증에 적힌 이름이라 더 정확하다. */
+  const acceptReport = () => {
     const v = lookup.vehicle;
     if (v?.carName) setCarModel(v.carName);
     if (v?.year) setForm(f => (f.year ? f : { ...f, year: String(v.year) }));
-    setStep(3);
+    setStage('detail');
   };
 
   const submit = async () => {
@@ -78,7 +115,7 @@ export default function ExportPage() {
 
       const memo = [
         form.memo.trim(),
-        `소유자명: ${owner.trim()}`,
+        owner.trim() ? `소유자명: ${owner.trim()}` : '',
         found.length ? `[조회 결과] ${found.join(' / ')}` : '',
         wantInspection ? '[검차 희망] 정확한 수출 견적을 위해 검차를 함께 신청하셨습니다.' : '',
       ].filter(Boolean).join('\n');
@@ -106,6 +143,7 @@ export default function ExportPage() {
     }
   };
 
+  // ───────────────────────── 완료 ─────────────────────────
   if (submitted) {
     // 검차로 바로 이어 갈 수 있게 차량 정보를 들고 넘어간다 — 다시 적지 않으시도록.
     const q = new URLSearchParams();
@@ -142,57 +180,98 @@ export default function ExportPage() {
     );
   }
 
-  return (
-    <main className="min-h-screen bg-slate-50">
-      <section className="px-5 pt-10 pb-14">
-        <div className="max-w-lg mx-auto mb-5 flex items-center justify-center gap-1.5">
-          {[1, 2, 3].map(n => (
-            <span key={n} className={`h-1.5 rounded-full transition-all ${n === step ? 'w-7 bg-violet-600' : n < step ? 'w-4 bg-violet-300' : 'w-4 bg-slate-200'}`} />
-          ))}
-        </div>
+  /**
+   * 조회 결과로 화면이 갈린다. stage 를 따로 옮기지 않고 여기서 바로 판단한다 —
+   * 렌더 중에 setStage 를 부르면 경고가 나고, 되돌아갈 때도 꼬인다.
+   */
+  const showReport = stage === 'plate' && lookup.state === 'done';
+  const showPicker = stage === 'picker' || (stage === 'plate' && lookup.state === 'failed');
+  const showPlate = stage === 'plate' && (lookup.state === 'idle' || lookup.state === 'running');
 
-        {step === 1 && (
-          <PlateStep
-            carNumber={carNumber} owner={owner}
-            onChange={p => { if (p.carNumber !== undefined) setCarNumber(p.carNumber); if (p.owner !== undefined) setOwner(p.owner); }}
-            state={lookup.state} quick={lookup.quick} vehicle={lookup.vehicle} error={lookup.error}
-            onLookup={() => lookup.start(carNumber, owner)}
-            onRetry={() => { lookup.reset(); lookup.start(carNumber, owner); }}
-            onConfirm={confirmLookup}
-            onManual={() => setStep(2)}
-          />
-        )}
-        {step === 2 && (
-          <CarPicker value={carModel} onPick={m => { setCarModel(m); setStep(3); }} onBack={() => setStep(1)} />
-        )}
-        {step === 3 && (
+  // 조회하는 자리는 어둡게, 읽는 자리는 밝게.
+  const dark = showPlate;
+
+  return (
+    <main className={dark ? 'min-h-screen bg-[#0d1117]' : 'min-h-screen bg-white'}>
+      {showPlate && lookup.state !== 'running' && (
+        <PlateStep
+          carNumber={carNumber}
+          onChange={setCarNumber}
+          onStart={startLookup}
+          busy={false}
+        />
+      )}
+
+      {showPlate && lookup.state === 'running' && (
+        <LookupProgress
+          carNumber={carNumber}
+          percent={lookup.percent}
+          done={lookup.done}
+          onCancel={() => { lookup.reset(); setStage('picker'); }}
+        />
+      )}
+
+      {askOwner && (
+        <OwnerModal carNumber={carNumber} onSubmit={answerOwner} onCancel={cancelOwner} />
+      )}
+
+      {showReport && (
+        <CarReport
+          carNumber={carNumber} owner={owner}
+          vehicle={lookup.vehicle} quick={lookup.quick}
+          onNext={acceptReport}
+          onManual={() => setStage('picker')}
+        />
+      )}
+
+      {showPicker && (
+        <section className="px-5 py-12">
+          {lookup.error && (
+            <div className="max-w-lg mx-auto mb-4 rounded-2xl bg-amber-50 border border-amber-200 p-4">
+              <p className="text-[13px] font-bold text-amber-800 mb-0.5">차량 정보를 불러오지 못했습니다</p>
+              <p className="text-[12px] text-amber-700 leading-relaxed">
+                {lookup.error} 소유자명이 자동차등록증과 다르면 조회되지 않습니다. 직접 골라 주시면 그대로 접수됩니다.
+              </p>
+            </div>
+          )}
+          <CarPicker value={carModel} onPick={m => { setCarModel(m); setStage('detail'); }} onBack={() => { lookup.reset(); setStage('plate'); }} />
+        </section>
+      )}
+
+      {stage === 'detail' && (
+        <section className="px-5 py-12">
           <DetailStep
             carNumber={carNumber} carModel={carModel} form={form}
             onChange={p => setForm(f => ({ ...f, ...p }))}
             wantInspection={wantInspection} onWantInspection={setWantInspection}
             privacyAgreed={privacyAgreed} onPrivacyAgreed={setPrivacyAgreed}
-            loading={loading} onBack={() => setStep(2)} onSubmit={submit}
+            loading={loading}
+            onBack={() => setStage(lookup.vehicle ? 'plate' : 'picker')}
+            onSubmit={submit}
           />
-        )}
-      </section>
+        </section>
+      )}
 
-      <section className="px-5 pb-20">
-        <div className="max-w-lg mx-auto">
-          <h2 className="text-lg font-black text-slate-900 mb-4 text-center">왜 카비어인가요</h2>
-          <div className="space-y-2.5">
-            {REASONS.map(r => (
-              <div key={r.title} className="flex gap-3.5 p-4 bg-white border border-slate-200 rounded-2xl">
-                <span className="text-xl shrink-0">{r.icon}</span>
-                <div>
-                  <p className="font-black text-slate-900 text-sm mb-1">{r.title}</p>
-                  <p className="text-[12.5px] text-slate-500 leading-relaxed">{r.desc}</p>
+      {/* 왜 카비어인가 — 조회 전 화면에서만 보인다. 리포트를 읽는 중에 끼어들지 않게. */}
+      {showPlate && lookup.state === 'idle' && (
+        <section className="px-5 pb-20">
+          <div className="max-w-lg mx-auto">
+            <h2 className="text-lg font-black text-white mb-4 text-center">왜 카비어인가요</h2>
+            <div className="space-y-2.5">
+              {REASONS.map(r => (
+                <div key={r.title} className="flex gap-3.5 p-4 bg-white/[0.04] border border-white/10 rounded-2xl">
+                  <span className="text-xl shrink-0">{r.icon}</span>
+                  <div>
+                    <p className="font-black text-white text-sm mb-1">{r.title}</p>
+                    <p className="text-[12.5px] text-slate-400 leading-relaxed">{r.desc}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            <p className="text-center text-slate-500 text-[11px] mt-6">카비어 · 070-4138-2017</p>
           </div>
-          <p className="text-center text-slate-400 text-[11px] mt-6">카비어 · 070-4138-2017</p>
-        </div>
-      </section>
+        </section>
+      )}
     </main>
   );
 }
