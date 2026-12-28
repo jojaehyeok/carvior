@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import AppFooter from '@/components/footermodal';
+import LookupHero from '@/components/export/LookupHero';
 
 const STEPS = [
   { num: '01', icon: '📝', title: '차량 정보 입력', desc: '차종, 연식, 주행거리, 가격 등 기본 정보를 입력합니다. 5분이면 충분해요.' },
@@ -25,6 +26,8 @@ export default function SellPage() {
   const router = useRouter();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  /** 조회가 돌거나 리포트가 떠 있으면 아래 설명은 걷어낸다 — 자기 차를 보는 중에 끼어들지 않게. */
+  const [lookupBusy, setLookupBusy] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 200);
@@ -35,72 +38,36 @@ export default function SellPage() {
   return (
     <div className="min-h-screen bg-white font-sans antialiased">
 
-      {/* ── HERO ── */}
-      <section className="bg-gradient-to-br from-violet-50 via-white to-slate-50 border-b border-violet-100">
-        <div className="max-w-xl mx-auto px-5 pt-10 pb-8">
-          <div className="inline-flex items-center gap-2 bg-green-50 border border-green-200 rounded-full px-3 py-1.5 mb-5">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-            <span className="text-[11px] font-bold text-green-700 tracking-wider">수수료 0원 · 딜러 직거래</span>
-          </div>
+      {/* ── HERO — 번호판 한 칸에서 시작한다 ──
+          전에는 설명을 읽히고 "등록하기" 로 보냈다. 읽다가 닫는다. 차번호만 넣으면
+          차 정보와 이력이 나오고, 그 리포트 끝에서 등록으로 간다 — 이미 자기 차를
+          본 사람은 끝까지 간다. 조회가 돌면 아래 설명은 숨긴다. ── */}
+      <LookupHero
+        kicker="내 차 팔기"
+        headline={<>내 차, 지금 얼마일까?<br /><span className="text-violet-400">딜러 경쟁으로 최고가</span></>}
+        sub="차번호만 넣으시면 차량 정보와 숨은 이력까지 찾아 드립니다. 등록비·수수료는 0원입니다."
+        cta={{
+          kicker: "다음 단계",
+          title: "딜러들이 경쟁해서\n최고가를 부릅니다",
+          desc: "조회한 차량 정보가 그대로 넘어갑니다. 등록비도 수수료도 없고, 파실지는 제시된 값을 보고 정하시면 됩니다.",
+          label: "무료로 등록하기 ›",
+        }}
+        manualLabel="조회 없이 직접 등록할게요"
+        onBusyChange={setLookupBusy}
+        onProceed={r => {
+          const q = new URLSearchParams();
+          if (r.carNumber) q.set("carNumber", r.carNumber);
+          if (r.owner) q.set("ownerName", r.owner);
+          if (r.vehicle?.carName) q.set("carModel", String(r.vehicle.carName));
+          if (r.vehicle?.year) q.set("year", String(r.vehicle.year));
+          if (r.vehicle?.fuel) q.set("fuel", String(r.vehicle.fuel));
+          if (r.vehicle?.color) q.set("color", String(r.vehicle.color));
+          router.push("/sell/register?" + q.toString());
+        }}
+        onSkip={() => router.push("/sell/register")}
+      />
 
-          <h1 className="text-[1.9rem] sm:text-[2.2rem] font-black leading-[1.2] mb-3 tracking-tight">
-            내 차를 등록하고<br />
-            <span className="text-violet-600">더 많이 받아가세요</span>
-          </h1>
-          <p className="text-slate-500 text-sm leading-relaxed mb-6">
-            등록비 0원 · 수수료 0원 · 5분이면 완료.<br />
-            딜러들이 경쟁해서 최고가를 제시합니다.
-          </p>
-
-          {/* 가격 비교 */}
-          <div className="bg-white rounded-2xl p-4 border border-violet-100 shadow-sm mb-6">
-            <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-3">예상 수령액 차이 (예시)</p>
-            <div className="space-y-3">
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-violet-500" />
-                    <span className="text-sm font-bold text-slate-900">카비어 셀프 등록</span>
-                  </div>
-                  <span className="text-base font-black text-violet-400 tabular-nums">+200만원</span>
-                </div>
-                <div className="w-full bg-violet-600 rounded-full h-2" />
-              </div>
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-zinc-600" />
-                    <span className="text-sm text-slate-400">일반 중고차 매입</span>
-                  </div>
-                  <span className="text-sm text-slate-400 tabular-nums">기준가</span>
-                </div>
-                <div className="w-4/5 bg-zinc-700 rounded-full h-2" />
-              </div>
-            </div>
-            <p className="text-zinc-600 text-[10px] mt-3">* 차량 상태·시세에 따라 다를 수 있음</p>
-          </div>
-
-          {/* 무료 뱃지 */}
-          <div className="flex items-center gap-3 mb-5">
-            <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-full px-3 py-1.5">
-              <span className="text-[11px] text-green-400 font-bold">등록비</span>
-              <span className="text-sm font-black text-green-300">0원</span>
-            </div>
-            <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-3 py-1.5">
-              <span className="text-[11px] text-slate-500">딜러 수수료</span>
-              <span className="text-sm font-black text-violet-400">0원</span>
-            </div>
-          </div>
-
-          <button
-            onClick={() => router.push('/sell/register')}
-            className="w-full py-4 bg-violet-600 hover:bg-violet-500 active:scale-[0.98] text-slate-900 font-extrabold text-base rounded-2xl transition-all shadow-lg shadow-violet-900/40"
-          >
-            등록하기 →
-          </button>
-          <p className="text-center text-zinc-600 text-[11px] mt-2">일반인·딜러·수출 차량 모두 가능 · 지금 바로 시작</p>
-        </div>
-      </section>
+      {!lookupBusy && (<>
 
       {/* ── 왜 셀프 등록인가 ── */}
       <section className="bg-white py-9 px-5">
@@ -230,6 +197,7 @@ export default function SellPage() {
           </button>
         </div>
       </div>
+      </>)}
 
     </div>
   );

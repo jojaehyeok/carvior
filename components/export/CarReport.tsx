@@ -29,9 +29,22 @@ interface Props {
   quick: Quick | null;
   onNext: () => void;
   onManual: () => void;
+  /** 오른쪽 아래 상자 문구. 수출과 내차팔기가 같은 리포트를 쓰고 끝만 갈라진다. */
+  cta?: { kicker?: string; title: string; desc: string; label: string };
+  manualLabel?: string;
 }
 
-export default function CarReport({ carNumber, owner, vehicle, quick, onNext, onManual }: Props) {
+const EXPORT_CTA = {
+  kicker: '다음 단계',
+  title: '수출업자·폐차업체\n견적을 모아 드립니다',
+  desc: '조회한 차량 정보가 그대로 넘어갑니다. 신청은 무료이고, 파실지는 견적을 보고 정하시면 됩니다.',
+  label: '무료 견적 받기 ›',
+};
+
+export default function CarReport({
+  carNumber, owner, vehicle, quick, onNext, onManual,
+  cta = EXPORT_CTA, manualLabel = '다른 차예요 · 직접 고를게요',
+}: Props) {
   const [models, setModels] = useState<CarModel[]>([]);
 
   useEffect(() => {
@@ -197,23 +210,18 @@ export default function CarReport({ carNumber, owner, vehicle, quick, onNext, on
           )}
 
           <div className="rounded-2xl bg-violet-600 p-6 text-white">
-            <p className="text-[11px] font-bold text-violet-200 mb-1.5">다음 단계</p>
-            <h4 className="text-[17px] font-black leading-snug mb-2">
-              수출업자·폐차업체<br />견적을 모아 드립니다
-            </h4>
-            <p className="text-[12px] text-violet-100 leading-relaxed mb-5">
-              조회한 차량 정보가 그대로 넘어갑니다. 신청은 무료이고, 파실지는 견적을 보고
-              정하시면 됩니다.
-            </p>
+            {cta.kicker && <p className="text-[11px] font-bold text-violet-200 mb-1.5">{cta.kicker}</p>}
+            <h4 className="text-[17px] font-black leading-snug mb-2 whitespace-pre-line">{cta.title}</h4>
+            <p className="text-[12px] text-violet-100 leading-relaxed mb-5">{cta.desc}</p>
             <button type="button" onClick={onNext}
               className="w-full py-3.5 rounded-xl bg-white text-violet-700 text-[14px] font-black hover:bg-violet-50 active:scale-[0.99] transition-all">
-              무료 견적 받기 ›
+              {cta.label}
             </button>
           </div>
 
           <button type="button" onClick={onManual}
             className="w-full mt-3 py-2.5 text-[12px] font-bold text-slate-400 hover:text-slate-600 transition-colors">
-            다른 차예요 · 직접 고를게요
+            {manualLabel}
           </button>
         </section>
       </div>

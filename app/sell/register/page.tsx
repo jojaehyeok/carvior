@@ -268,13 +268,14 @@ function SelfRegisterForm() {
 
   // 차량 정보 — 이미 진단 완료된(구매완료) 차량이면 마이페이지에서 차량번호를 넘겨받아 미리 채워둠
   const [carNumber, setCarNumber] = useState(() => searchParams.get('carNumber')?.trim() ?? '');
-  const [ownerName, setOwnerName] = useState('');
+  const [ownerName, setOwnerName] = useState(() => searchParams.get('ownerName')?.trim() ?? '');
   const [looking, setLooking] = useState(false);
-  const [lookupDone, setLookupDone] = useState(false);
+  // /sell 에서 이미 조회를 마치고 왔으면 여기서 또 떼지 않는다 — 원부가 한 번에 80P 다.
+  const [lookupDone, setLookupDone] = useState(() => !!searchParams.get('carModel'));
   const [car, setCar] = useState({
-    maker: '', model: '', year: '', trim: '',
-    fuel: '가솔린', displacement: '', transmission: '자동',
-    color: '', mileage: '',
+    maker: '', model: searchParams.get('carModel')?.trim() ?? '', year: searchParams.get('year')?.trim() ?? '', trim: '',
+    fuel: searchParams.get('fuel')?.trim() || '가솔린', displacement: '', transmission: '자동',
+    color: searchParams.get('color')?.trim() ?? '', mileage: '',
   });
 
   // 사진

@@ -16,20 +16,28 @@ interface Props {
   onChange: (v: string) => void;
   onStart: () => void;
   busy: boolean;
+  /** 수출·내차팔기가 같은 입구를 쓰고 말만 갈라진다. */
+  headline?: React.ReactNode;
+  sub?: string;
+  kicker?: string;
 }
 
-export default function PlateStep({ carNumber, onChange, onStart, busy }: Props) {
+export default function PlateStep({ carNumber, onChange, onStart, busy, headline, sub, kicker }: Props) {
   const ready = carNumber.trim().length >= 4;
 
   return (
     <div className="min-h-[88vh] flex flex-col items-center justify-center px-5 py-16">
-      <p className="text-[13px] font-bold text-violet-400 mb-3">내 차 수출</p>
+      <p className="text-[13px] font-bold text-violet-400 mb-3">{kicker ?? '내 차 수출'}</p>
       <h1 className="text-[30px] sm:text-[38px] font-black text-white text-center leading-[1.25] tracking-tight">
-        내 차, 지금 얼마일까?<br />
-        <span className="text-violet-400">최고가로 팔기</span>
+        {headline ?? (
+          <>
+            내 차, 지금 얼마일까?<br />
+            <span className="text-violet-400">최고가로 팔기</span>
+          </>
+        )}
       </h1>
       <p className="text-[13.5px] text-slate-400 mt-4 text-center leading-relaxed">
-        차번호만 넣으시면 차량 정보와 숨은 이력까지 찾아 드립니다.
+        {sub ?? '차번호만 넣으시면 차량 정보와 숨은 이력까지 찾아 드립니다.'}
       </p>
 
       {/* 번호판 — 실제 판처럼. 양 끝의 작은 점은 볼트 자리다. */}
