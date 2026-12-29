@@ -1,9 +1,11 @@
 'use client';
 
-// 출장검차 신청(딜러·고객 공용) —— 안내 + 접수 폼을 한 페이지에 둔다.
+// 딜러 전용 출장검차 신청 —— 안내 + 접수 폼을 한 페이지에 둔다.
 //
-// 2026-12-29: 홍보 배너가 "전 고객 대상"으로 나가는데 QR이 이 주소를 가리켜서
-// 화면의 "딜러 전용" 라벨만 내렸다. 접수 출처(source)는 그대로 두었다 — 아래 참조.
+// 라벨을 "딜러 전용"으로 두는 건 멋이 아니라 안전장치다. 이 페이지 접수는
+// source=DEALER_PARTNER_INSPECTION → requestType=REMOTE_INSPECTION(비대면검차)라
+// 평가사 정산이 0원이다. 일반 고객을 이리로 흘리면 평가사가 공짜로 뛴다.
+// 고객은 /inspection으로 보낸다(2026-12-29, 홍보 배너 QR도 그쪽으로 정했다).
 //
 // 결제는 계좌이체만 받는다. 개인사업자 폐업과 함께 PG(카드·간편결제)가 전부 막혀서,
 // 결제창을 띄우면 딜러가 실패만 겪는다. 법인 PG가 열리면 이 페이지에 결제 수단을 더하면 된다.
@@ -58,14 +60,14 @@ const HIGH_VALUE_LIMIT_LABEL = '8천만원';
 const FEATURES = [
   { title: '100+ 항목 점검', desc: '사고·교환·판금·누유·하부 등' },
   { title: '사진·진단보고서', desc: '상세 리포트 제공' },
-  { title: '원하는 장소로 방문', desc: '차가 있는 곳으로 직접 출장' },
+  { title: '원하는 장소로 방문', desc: '매물 위치로 직접 출장' },
   { title: '주말·야간도 방문', desc: '토·일·공휴일·야간 +20,000원' },
 ];
 
 const BENEFITS = [
   '차량 보러 가는 시간과 이동 비용 절감',
   '전문가의 객관적인 차량 상태 확인',
-  '사기 전·팔기 전 리스크를 줄이는 객관 근거',
+  '매입 전 리스크 최소화로 안전한 매입',
 ];
 
 const TIME_SLOTS = [
@@ -357,7 +359,7 @@ export default function DealerInspectionPage() {
             <p className="text-xs font-black text-violet-700 mb-1">진행상황을 직접 보시려면</p>
             <p className="text-[11px] text-slate-600 leading-relaxed">
               방금 적으신 번호(<strong>{form.contact}</strong>)로 가입하시면 마이페이지에서
-              배정·진행상황과 리포트를 바로 보실 수 있습니다. 그 차를 다시 파실 때
+              배정·진행상황과 리포트를 바로 보실 수 있습니다. 매입하신 차를 다시 파실 때
               스마트옥션 출품도 거기서 하실 수 있습니다.
             </p>
             <Link href="/register" className="inline-block mt-2.5 text-[11px] font-black text-violet-600 hover:underline">
@@ -379,14 +381,14 @@ export default function DealerInspectionPage() {
       <section className="bg-gradient-to-br from-violet-50 via-white to-slate-50 border-b border-slate-100">
         <div className="max-w-5xl mx-auto px-5 sm:px-6 py-12 sm:py-16">
           <span className="inline-block bg-violet-600 text-white text-[11px] font-black px-3 py-1.5 rounded-full mb-5">
-            출장 진단 서비스
+            딜러 전용 서비스
           </span>
           <h1 className="text-2xl sm:text-4xl font-black text-slate-900 leading-[1.25] mb-4">
-            차 사기 전·팔기 전 상태 확인,<br />
+            차량 매입 전 상태 확인,<br />
             <span className="text-violet-600">카비어 출장검차</span>로 더 빠르고 확실하게!
           </h1>
           <p className="text-sm sm:text-base text-slate-500 leading-relaxed mb-8">
-            전문 진단평가사가 차량이 있는 곳으로 직접 방문해 차 상태를 짚어드립니다.
+            전문 진단평가사가 차량이 있는 곳으로 직접 방문해 매입 리스크를 줄여드립니다.
           </p>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -532,7 +534,7 @@ export default function DealerInspectionPage() {
         {/* 신청 폼 */}
         <section ref={formRef} className="rounded-2xl border border-slate-200 overflow-hidden">
           <div className="bg-slate-900 px-6 py-4">
-            <h2 className="text-base font-black text-white">출장검차 신청하기</h2>
+            <h2 className="text-base font-black text-white">딜러 전용 출장검차 신청하기</h2>
             <p className="text-[11px] text-slate-400 mt-0.5">PC/모바일에서 간편하게 접수하세요.</p>
           </div>
 
@@ -582,13 +584,13 @@ export default function DealerInspectionPage() {
               </p>
             </div>
 
-            {/* 신청자 정보 */}
+            {/* 딜러 정보 */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="상호 / 성함" required>
                 <input
                   value={form.dealerName}
                   onChange={e => setForm({ ...form, dealerName: e.target.value })}
-                  placeholder="홍길동 (상사는 상호까지)"
+                  placeholder="카비어모터스 홍길동"
                   className={inputCls}
                 />
               </Field>
