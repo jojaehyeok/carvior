@@ -10,33 +10,28 @@
  * 차종도 가격도 차량번호도 여기 없다. 어느 한 대를 가리킬 수 있는 값은 하나도
  * 내보내지 않는다. 그래도 "지금 돌아가고 있다" 는 건 전해진다. 빈 페이지를 보고
  * 나가는 것보다는 낫다.
+ *
+ * ⚠ 숫자는 서버 컴포넌트에서 받아 props 로 내려온다. 전에는 여기서 /api/auction/summary 를
+ * 불렀는데 프로덕션에서 404 가 났다 — Apache 가 /api/* 를 NestJS 로 넘기고 Next 라우트는
+ * 화이트리스트에 있는 것만 통과한다. 404 본문 {"statusCode":404} 가 그대로 상태에 들어가
+ * sum.live 가 undefined 가 됐고, toLocaleString() 에서 터져 화면 전체가 에러 바운더리로
+ * 떨어졌다. fetch 를 걷어내 그 경로를 아예 없앴다.
  */
 
 import { useEffect, useState } from 'react';
+import type { AuctionSummary } from '@/lib/auctionSummary';
 
-interface Summary {
-  live: number;
-  closingToday: number;
-  withReport: number;
-  nextCloseAt: string | null;
-}
-
-export default function AuctionPreview() {
-  const [sum, setSum] = useState<Summary | null>(null);
+export default function AuctionPreview({ summary }: { summary: AuctionSummary | null }) {
+  const sum = summary;
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    let alive = true;
-    fetch('/api/auction/summary')
-      .then(r => r.json())
-      .then(j => { if (alive) setSum(j); })
-      .catch(() => { /* 조용히 숨긴다 */ });
     const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => { alive = false; clearInterval(id); };
+    return () => clearInterval(id);
   }, []);
 
   // 한 대도 없으면 통째로 숨긴다. "0대 진행 중" 은 안 쓰느니만 못하다.
-  if (!sum || sum.live <= 0) return null;
+  if (!sum || typeof sum.live !== 'number' || sum.live <= 0) return null;
 
   const left = sum.nextCloseAt ? new Date(sum.nextCloseAt).getTime() - now : null;
 

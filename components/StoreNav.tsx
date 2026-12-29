@@ -17,11 +17,16 @@ import { clsx } from 'clsx';
 //  · /market : 개인 직거래는 당분간 접어둔다(2026-12-04 유저 지시) — PG 계약 심사에서
 //    개인간 거래가 계속 발목을 잡아서다. 라우트는 살아 있고 메뉴에서만 내렸다.
 //    대신 그 자리에 "차 구경하기"(/cars)를 넣는다 — 팔 물건이 없어도 성립하는 입구다.
+//
+// 2026-12-29 유저 지시 — 스마트옥션 자리는 일단 /market(매물 목록)으로 둔다.
+// 경매에 올라온 차가 아직 없어서 /auction 소개를 먼저 보여주면 빈 화면만 남는다.
+// 차가 쌓이면 다시 /auction 으로 돌린다. 모집글 자체는 /auction 에 그대로 있고
+// /market 상단 띠에서 거기로 간다.
 const NAV_LINKS: { label: string; href: string; badge?: string }[] = [
   { label: '차 구경하기', href: '/cars' },
   { label: '내차 팔기',   href: '/sell' },
   { label: '수출·폐차 견적받기', href: '/export-scrap' },
-  { label: '스마트옥션', href: '/auction', badge: '딜러' },
+  { label: '스마트옥션', href: '/market', badge: '딜러' },
 ];
 
 export default function StoreNav({ transparent }: { transparent?: boolean }) {

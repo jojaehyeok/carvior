@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import SideRail from '@/components/SideRail';
+import FakeListingScan from '@/components/market/FakeListingScan';
 import { clsx } from 'clsx';
 import HeartButton from '@/components/HeartButton';
 
@@ -305,6 +306,19 @@ export default function MarketPage() {
           </p>
         </div>
 
+        {/* 딜러 입구 — 헤더의 "스마트옥션"이 이 화면으로 들어오기 때문에 여기서 경매로 넘긴다 */}
+        <Link
+          href="/auction"
+          className="flex items-center gap-3 bg-zinc-900 hover:bg-zinc-800 rounded-2xl px-4 py-3.5 mb-6 transition-colors group"
+        >
+          <span className="bg-violet-600 text-white text-[10px] font-black px-2 py-1 rounded-md flex-shrink-0">딜러</span>
+          <p className="text-[13px] text-zinc-300 font-bold flex-1 leading-snug">
+            매매상사 · 수출 · 폐차 사업자시라면
+            <span className="text-white"> 스마트옥션에서 입찰</span>하실 수 있습니다
+          </p>
+          <span className="text-zinc-500 group-hover:text-white text-sm transition-colors flex-shrink-0">→</span>
+        </Link>
+
         <div className="grid grid-cols-1 lg:grid-cols-[16rem_1fr] gap-6 items-start">
           {/* 필터 — 모바일에선 접어둔다 */}
           <div className="lg:sticky lg:top-24">
@@ -344,6 +358,11 @@ export default function MarketPage() {
                 </span>
               )}
             </p>
+
+            <FakeListingScan
+              total={filtered.filter((f) => !f.isSample).length}
+              verified={filtered.filter((f) => !f.isSample && f.hasReport).length}
+            />
 
             {loading ? (
               <p className="py-24 text-center text-sm text-slate-400">매물을 불러오는 중입니다…</p>
