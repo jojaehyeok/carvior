@@ -407,7 +407,12 @@ function InspectionInner() {
           <h2 className="text-sm font-black text-slate-900 mb-1">차급을 선택해주세요</h2>
           {/* ⚠ 딜러 출장검차(/dealer-inspection)로 가는 링크를 여기 걸지 말 것 —
               그쪽은 딜러 전용 요금표라 일반 고객에게 보이면 안 된다(2026-11-25 유저 지시). */}
-          <p className="text-xs text-slate-400 mb-4">차급에 따라 금액이 달라집니다. 거리에 따른 추가 요금은 없습니다.</p>
+          {/* ⚠ 2026-12-29: 여기 "거리에 따른 추가 요금은 없습니다"가 한참 남아 있었다.
+              거리·시간 할증을 넣고도 이 줄을 안 고쳐서 화면이 거짓말을 했다.
+              요금 규칙을 바꾸면 이 문장부터 다시 읽을 것. */}
+          <p className="text-xs text-slate-400 mb-4">
+            차급에 따라 금액이 달라집니다. 거리·시간 할증은 아래 금액 내역에 자동으로 더해집니다.
+          </p>
 
           <div className="grid grid-cols-2 gap-2 mb-4">
             {([['DOMESTIC', '국산차'], ['IMPORTED', '수입차']] as [CarOrigin, string][]).map(([key, label]) => (

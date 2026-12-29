@@ -136,8 +136,9 @@ export default function NoticePage() {
             {/* 할증은 공지에도 적어 둔다. 신청 화면에서만 알려 주면 "공지엔 99,000원이라더니"가 된다. */}
             <p className="text-xs text-gray-400">
               검차비는 차급과 관계없이 같지만,{" "}
-              <strong className="font-bold text-gray-500">거리 할증은 그대로 붙습니다</strong>
-              {" "}(평가사 기준 왕복 직선거리 50km 이상 +20,000원 / 100km 이상 +40,000원).
+              <strong className="font-bold text-gray-500">거리·시간 할증은 그대로 붙습니다</strong>
+              {" "}(평가사 기준 왕복 직선거리 50km 이상 +20,000원 / 100km 이상 +40,000원,
+              토·일과 공휴일 및 {NIGHT_FROM_HOUR}시 이후 방문 +{OFFHOUR_SURCHARGE.toLocaleString()}원).
               무료 건에는 할증도 받지 않습니다.
             </p>
             <p>
