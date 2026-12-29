@@ -1,6 +1,9 @@
 'use client';
 
-// 딜러 전용 출장검차 신청 —— 안내 + 접수 폼을 한 페이지에 둔다.
+// 출장검차 신청(딜러·고객 공용) —— 안내 + 접수 폼을 한 페이지에 둔다.
+//
+// 2026-12-29: 홍보 배너가 "전 고객 대상"으로 나가는데 QR이 이 주소를 가리켜서
+// 화면의 "딜러 전용" 라벨만 내렸다. 접수 출처(source)는 그대로 두었다 — 아래 참조.
 //
 // 결제는 계좌이체만 받는다. 개인사업자 폐업과 함께 PG(카드·간편결제)가 전부 막혀서,
 // 결제창을 띄우면 딜러가 실패만 겪는다. 법인 PG가 열리면 이 페이지에 결제 수단을 더하면 된다.
@@ -55,14 +58,14 @@ const HIGH_VALUE_LIMIT_LABEL = '8천만원';
 const FEATURES = [
   { title: '100+ 항목 점검', desc: '사고·교환·판금·누유·하부 등' },
   { title: '사진·진단보고서', desc: '상세 리포트 제공' },
-  { title: '원하는 장소로 방문', desc: '매물 위치로 직접 출장' },
+  { title: '원하는 장소로 방문', desc: '차가 있는 곳으로 직접 출장' },
   { title: '주말·야간도 방문', desc: '토·일·공휴일·야간 +20,000원' },
 ];
 
 const BENEFITS = [
   '차량 보러 가는 시간과 이동 비용 절감',
   '전문가의 객관적인 차량 상태 확인',
-  '매입 전 리스크 최소화로 안전한 매입',
+  '사기 전·팔기 전 리스크를 줄이는 객관 근거',
 ];
 
 const TIME_SLOTS = [
@@ -354,7 +357,7 @@ export default function DealerInspectionPage() {
             <p className="text-xs font-black text-violet-700 mb-1">진행상황을 직접 보시려면</p>
             <p className="text-[11px] text-slate-600 leading-relaxed">
               방금 적으신 번호(<strong>{form.contact}</strong>)로 가입하시면 마이페이지에서
-              배정·진행상황과 리포트를 바로 보실 수 있습니다. 매입하신 차를 다시 파실 때
+              배정·진행상황과 리포트를 바로 보실 수 있습니다. 그 차를 다시 파실 때
               스마트옥션 출품도 거기서 하실 수 있습니다.
             </p>
             <Link href="/register" className="inline-block mt-2.5 text-[11px] font-black text-violet-600 hover:underline">
@@ -376,14 +379,14 @@ export default function DealerInspectionPage() {
       <section className="bg-gradient-to-br from-violet-50 via-white to-slate-50 border-b border-slate-100">
         <div className="max-w-5xl mx-auto px-5 sm:px-6 py-12 sm:py-16">
           <span className="inline-block bg-violet-600 text-white text-[11px] font-black px-3 py-1.5 rounded-full mb-5">
-            딜러 전용 서비스
+            출장 진단 서비스
           </span>
           <h1 className="text-2xl sm:text-4xl font-black text-slate-900 leading-[1.25] mb-4">
-            차량 매입 전 상태 확인,<br />
+            차 사기 전·팔기 전 상태 확인,<br />
             <span className="text-violet-600">카비어 출장검차</span>로 더 빠르고 확실하게!
           </h1>
           <p className="text-sm sm:text-base text-slate-500 leading-relaxed mb-8">
-            전문 진단평가사가 차량이 있는 곳으로 직접 방문해 매입 리스크를 줄여드립니다.
+            전문 진단평가사가 차량이 있는 곳으로 직접 방문해 차 상태를 짚어드립니다.
           </p>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -402,6 +405,7 @@ export default function DealerInspectionPage() {
         <section>
           <h2 className="text-lg font-black text-slate-900 mb-1">검차 비용</h2>
           <p className="text-xs text-slate-400 mb-4">
+            이 페이지는 <strong className="text-slate-500">차급·배기량과 무관한 단일 금액</strong>입니다.
             활성화된 진단평가사 중 매물 위치와 가장 가까운 평가사를 기준으로 직선거리(왕복)를
             계산해 출장비가 자동으로 산출됩니다.
           </p>
@@ -528,77 +532,18 @@ export default function DealerInspectionPage() {
         {/* 신청 폼 */}
         <section ref={formRef} className="rounded-2xl border border-slate-200 overflow-hidden">
           <div className="bg-slate-900 px-6 py-4">
-            <h2 className="text-base font-black text-white">딜러 전용 출장검차 신청하기</h2>
+            <h2 className="text-base font-black text-white">출장검차 신청하기</h2>
             <p className="text-[11px] text-slate-400 mt-0.5">PC/모바일에서 간편하게 접수하세요.</p>
           </div>
 
           <div className="p-6 space-y-7">
             {/*
-              조합임원 — 차량 구분보다 위에 둔다.
+              조합임원 체크칸을 내렸다(2026-12-29 유저 지시).
 
-              켜는 순간 금액 계산이 통째로 바뀌어서(차급·할증·부가세를 다 안 본다),
-              차종을 고르고 금액을 확인한 뒤에 나오면 고른 게 무의미해진다.
+              물량 확보 프로모션으로 모두 같은 금액을 내는데, 특가 99,000원은 국산 77,000원보다
+              비싸다. 혜택이라 적힌 칸이 손해를 가리키면 안 된다. 상태(unionMember)와 서버
+              검증·무료 자리 조회는 그대로 두었으니, 프로모션이 끝나면 이 블록만 되살리면 된다.
             */}
-            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-              <label className="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={unionMember}
-                  onChange={e => setUnionMember(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 accent-amber-500 shrink-0"
-                />
-                <span className="text-sm">
-                  <span className="font-black text-amber-800">조합임원입니다</span>
-                  <span className="block text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                    {unionFree == null
-                      ? `차급과 관계없이 ${won(unionFee)}`
-                      : unionFree.remaining <= 0
-                        ? `무료 자리(${UNION_FREE_LIMIT}개 상사)가 모두 찼습니다. 차급 무관 ${won(unionFee)}으로 접수됩니다`
-                        : unionFree.shopUsed
-                          ? `이 상사는 무료 검차를 이미 쓰셨습니다. 차급 무관 ${won(unionFee)}으로 접수됩니다`
-                          : unionFree.eligible
-                            ? `상사별 1건 무료 — ${UNION_FREE_LIMIT}개 상사 중 ${unionFree.remaining}자리 남았습니다`
-                            : `상사별 1건 무료 — ${unionFree.remaining}자리 남았습니다 (소속 승인이 필요합니다)`}
-                  </span>
-                  {/* 할증이 붙는다는 걸 체크하기 전에 알려 준다 — 금액 표에서 처음 보면
-                      "99,000원이라더니" 가 된다. */}
-                  <span className="block text-[11px] text-slate-400 mt-1">
-                    거리 할증(50km↑ +20,000원 / 100km↑ +40,000원)은 그대로 붙습니다.
-                    접수 후 임원 여부를 확인한 뒤 배정됩니다.
-                  </span>
-                </span>
-              </label>
-
-              {/*
-                무료를 못 받는 이유를 접수 전에 말해 준다.
-
-                금액표에서 "99,000원"을 보고 나서야 알면 왜 무료가 아닌지 알 길이 없다.
-                번호를 여기서 받지 않는 대신, 어디로 가면 되는지는 알려 줘야 한다.
-              */}
-              {unionMember && unionFree != null && unionFree.remaining > 0 && !unionFree.shopUsed && !unionFree.eligible && (
-                <div className="mt-3 pt-3 border-t border-amber-200/70">
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
-                    {sessionUserId ? (
-                      <>
-                        무료 검차는 <strong className="font-bold">소속 상사가 승인된 계정</strong>만 받으실 수 있습니다.
-                        사업자등록번호로 신청하시면 사무장님이 승인해 주십니다.{' '}
-                        <Link href="/mypage/settings" className="underline font-bold text-amber-700">
-                          마이페이지에서 소속 신청하기
-                        </Link>
-                      </>
-                    ) : (
-                      <>
-                        무료 검차는 <strong className="font-bold">로그인하고 소속이 승인된 계정</strong>만 받으실 수 있습니다.
-                        지금 접수하시면 차급 무관 특가로 들어갑니다.{' '}
-                        <Link href="/login" className="underline font-bold text-amber-700">
-                          로그인하기
-                        </Link>
-                      </>
-                    )}
-                  </p>
-                </div>
-              )}
-            </div>
 
             {/* 차종 — 조합임원은 차급으로 금액이 갈리지 않아 고를 필요가 없다 */}
             <div className={unionMember ? 'hidden' : ''}>
@@ -637,13 +582,13 @@ export default function DealerInspectionPage() {
               </p>
             </div>
 
-            {/* 딜러 정보 */}
+            {/* 신청자 정보 */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="상호 / 성함" required>
                 <input
                   value={form.dealerName}
                   onChange={e => setForm({ ...form, dealerName: e.target.value })}
-                  placeholder="카비어모터스 홍길동"
+                  placeholder="홍길동 (상사는 상호까지)"
                   className={inputCls}
                 />
               </Field>

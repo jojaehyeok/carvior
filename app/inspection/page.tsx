@@ -26,7 +26,7 @@ import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
 import PrivacyModal from '@/components/PrivacyModal';
 import {
   CarOrigin, EV_SURCHARGE, INSPECTION_TYPES, InspectionType, PROMO_LABEL, UNION_MEMBER_PRICE,
-  NIGHT_FROM_HOUR, OFFHOUR_SURCHARGE, classesFor, isPromoPrice, listPriceFor, offHourReason,
+  CC_NOTE, NIGHT_FROM_HOUR, OFFHOUR_SURCHARGE, classesFor, isPromoPrice, listPriceFor, offHourReason,
   promoSupplyFor, vatOf,
   priceFor, unionPriceFor,
 } from '@/lib/inspectionPricing';
@@ -438,7 +438,15 @@ function InspectionInner() {
                   }`}
                 >
                   <span className="text-left">
-                    <span className={`block text-sm font-black ${on ? 'text-violet-700' : 'text-slate-800'}`}>{c.label}</span>
+                    <span className={`block text-sm font-black ${on ? 'text-violet-700' : 'text-slate-800'}`}>
+                      {c.label}
+                      {/* 홍보물 요금표가 cc 로 나가서, 같은 칸임을 알아보게 배기량을 붙인다 */}
+                      {c.cc && (
+                        <span className={`ml-1.5 text-[11px] font-bold ${on ? 'text-violet-400' : 'text-slate-400'}`}>
+                          {c.cc}
+                        </span>
+                      )}
+                    </span>
                     {c.hint && <span className="block text-[11px] text-slate-400 mt-0.5">{c.hint}</span>}
                   </span>
                   <span className="text-right shrink-0">
@@ -455,8 +463,9 @@ function InspectionInner() {
               );
             })}
           </div>
+          <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">{CC_NOTE}</p>
           {origin === 'DOMESTIC' && (
-            <p className="text-[11px] text-slate-400 mt-2">
+            <p className="text-[11px] text-slate-400 mt-1">
               국산 스포츠카·슈퍼카는 수입차 기준으로 안내드립니다. 문의 주세요.
             </p>
           )}
@@ -728,24 +737,14 @@ function InspectionInner() {
             </div>
           )}
 
-          {/* 조합임원 — 차급 무관 특가. 선착순 무료는 딜러 출장검차에만 있다. */}
-          <label className="flex items-start gap-2.5 mb-3 rounded-xl border-2 border-amber-200 bg-amber-50 px-4 py-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={unionMember}
-              onChange={e => setUnionMember(e.target.checked)}
-              className="mt-0.5 w-4 h-4 accent-amber-600 shrink-0"
-            />
-            <span className="min-w-0">
-              <span className="block text-sm font-black text-amber-900">조합임원입니다</span>
-              <span className="block text-[11px] text-amber-700 mt-0.5 leading-relaxed">
-                {promoOn
-                  ? `지금은 ${PROMO_LABEL}로 모든 분이 같은 금액을 내십니다 — 조합임원 특가(${won(UNION_MEMBER_PRICE)})보다 쌀 때는 싼 쪽으로 받습니다.`
-                  : `차급과 관계없이 ${won(UNION_MEMBER_PRICE)} 특가로 이용하실 수 있어요.`}
-                <br />접수 후 조합임원 여부를 확인드립니다.
-              </span>
-            </span>
-          </label>
+          {/*
+            조합임원 체크칸을 내렸다(2026-12-29 유저 지시).
+
+            물량 확보 프로모션으로 모든 분이 같은 금액을 내는데, 특가 99,000원은
+            국산 경형 77,000원보다 비싸다. 혜택이라고 적힌 칸이 손해를 가리키는 꼴이라
+            화면에서 뺐다. 상태(unionMember)와 서버 쪽 검증은 그대로 둔다 —
+            프로모션이 끝나면 이 블록만 되살리면 된다.
+          */}
 
           <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-4">
             <p className="text-xs font-black text-violet-700 mb-1.5">입금 계좌 (계좌이체만 가능)</p>

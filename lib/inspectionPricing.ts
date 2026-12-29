@@ -13,20 +13,35 @@ export interface CarClass {
   key: string;
   label: string;
   hint?: string;
+  /** 배기량 범위 — 홍보물이 cc 로 나가서 화면에도 같이 적는다. */
+  cc?: string;
 }
 
 // 차급 — 자기 차를 바로 찾을 수 있게 대표 차종을 같이 적는다.
 // ⚠ 예시는 국산/수입이 달라야 한다. 수입차를 골랐는데 "모닝·스파크·레이"가 뜨면
 // 고객은 이 표가 자기와 상관없는 것으로 보고 그 자리에서 나간다.
-const CLASS_LABELS: { key: string; label: string }[] = [
-  { key: 'light',     label: '경형' },
-  { key: 'small',     label: '소형' },
-  { key: 'mid',       label: '준·중형' },
-  { key: 'semilarge', label: '준대형' },
-  { key: 'large',     label: '대형' },
-  { key: 'sports',    label: '스포츠카' },
-  { key: 'super',     label: '슈퍼카' },
+/*
+  배기량 범위를 같이 적는다 — 홍보물 요금표가 cc 로 나가기 때문이다.
+  배너에서 "1,600~1,999 → 99,000" 을 보고 들어온 분이 화면에서 "준·중형 99,000" 만
+  보면 같은 칸인지 확신하지 못한다.
+
+  ⚠ 기준은 배기량이 아니라 **차급**이다. 다운사이징 터보(쏘나타 1.6T·G80 2.5T)와
+  전기차는 cc 로 재면 실제보다 작은 칸에 떨어진다. cc 는 길잡이로만 적고,
+  어긋나면 차급을 따른다(아래 CC_NOTE 를 화면에 같이 띄운다).
+*/
+const CLASS_LABELS: { key: string; label: string; cc: string }[] = [
+  { key: 'light',     label: '경형',     cc: '1,000cc 미만' },
+  { key: 'small',     label: '소형',     cc: '1,000~1,599cc' },
+  { key: 'mid',       label: '준·중형',  cc: '1,600~1,999cc' },
+  { key: 'semilarge', label: '준대형',   cc: '2,000~2,999cc' },
+  { key: 'large',     label: '대형',     cc: '3,000cc 이상' },
+  { key: 'sports',    label: '스포츠카', cc: '배기량 무관' },
+  { key: 'super',     label: '슈퍼카',   cc: '배기량 무관' },
 ];
+
+/** 배기량과 차급이 어긋나는 경우 안내 — 신청 화면에 같이 띄운다. */
+export const CC_NOTE =
+  '배기량은 길잡이입니다. 터보·하이브리드·전기차처럼 배기량이 작아도 차 크기가 큰 경우에는 차급을 따릅니다.';
 
 // ⚠ 전기차는 별도 차급으로 빼지 않는다. 전기/내연은 "크기" 축과 직교해서
 // 한 칸으로 묶으면 모델 3(준·중형)와 모델 S(대형)가 같은 금액이 되어 버린다.
