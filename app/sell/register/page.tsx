@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { CAR_OPTION_GROUPS } from '@/lib/carOptions';
+import { brandLogoSlug } from '@/lib/carBrand';
 
 // ── 상수 ──────────────────────────────────────────────
 const MAX_PHOTOS = 40;
@@ -32,24 +33,190 @@ function fmtPhone(raw: string) {
   return d;
 }
 
-// ── 탭 바 ─────────────────────────────────────────────
-function TabBar({ step }: { step: StepKey }) {
+/*
+  단계 표시 — PC 는 왼쪽 세로 목록, 모바일은 위쪽 가로 띠.
+
+  전에는 좁은 카드 안에 가로 탭 넷을 욱여넣어서, 지금 어디쯤 왔고 뒤에 뭐가 남았는지가
+  글씨 크기 11px 로만 구분됐다. 세로로 세우면 남은 단계가 한눈에 들어오고,
+  본문에 쓸 수 있는 가로 폭도 같이 넓어진다.
+*/
+function StepNav({ step, onJump }: { step: StepKey; onJump: (s: StepKey) => void }) {
   return (
-    <div className="flex border-b border-zinc-200 bg-white sticky top-0 z-20">
+    <nav className="hidden md:block border-r border-zinc-100 bg-zinc-50/50 py-8 px-5">
+      <ol className="space-y-1">
+        {STEPS.map((label, i) => {
+          const current = i === step;
+          const past = i < step;
+          return (
+            <li key={label}>
+              <button
+                type="button"
+                onClick={() => past && onJump(i as StepKey)}
+                disabled={!past}
+                className={`w-full text-left pl-4 pr-3 py-2.5 rounded-lg relative transition-colors ${
+                  current ? 'text-zinc-900' : past ? 'text-zinc-400 hover:text-zinc-600 hover:bg-white' : 'text-zinc-300'
+                } ${past ? 'cursor-pointer' : 'cursor-default'}`}
+              >
+                {/* 현재 단계만 왼쪽에 굵은 바 — 레퍼런스와 같은 표시다 */}
+                {current && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-zinc-900" />}
+                <span className={`text-[13px] ${current ? 'font-black' : 'font-bold'}`}>
+                  {past && <span className="text-violet-500 mr-1">✓</span>}
+                  {label}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** 모바일용 가로 띠 — 세로 목록을 넣을 폭이 없다. */
+function StepStrip({ step }: { step: StepKey }) {
+  return (
+    <div className="md:hidden flex border-b border-zinc-200 bg-white">
       {STEPS.map((label, i) => (
         <div
           key={label}
           className={`flex-1 py-3 text-center text-[11px] font-bold transition-colors relative ${
-            i === step ? 'text-violet-600' : i < step ? 'text-zinc-400' : 'text-zinc-300'
+            i === step ? 'text-zinc-900' : i < step ? 'text-zinc-400' : 'text-zinc-300'
           }`}
         >
           {i < step && <span className="mr-0.5 text-violet-400">✓ </span>}
           {label}
-          {i === step && (
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-violet-600 rounded-full" />
-          )}
+          {i === step && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-zinc-900 rounded-full" />}
         </div>
       ))}
+    </div>
+  );
+}
+
+/*
+  대표 여섯 컷 — 정면·후면·좌측·우측·실내·계기판.
+
+  전에는 "외부/내부/옵션" 세 상자에 아무 사진이나 쌓는 방식이었다. 그러면 올리는 쪽은
+  뭘 찍어야 하는지 모르고, 보는 쪽은 매물마다 사진 순서가 달라 비교가 안 된다.
+  칸을 미리 그려 두면 둘 다 풀린다 — 빈 칸이 보이면 사람은 그걸 채운다.
+
+  칸 = 배열의 자리다(exterior[0]=정면). 자리를 따로 저장하지 않아서 드래그로 순서를
+  바꿔도 두 벌이 어긋날 일이 없다.
+*/
+const SHOT_SLOTS = [
+  { cat: 'exterior', idx: 0, label: '정면', hint: '번호판이 보이게' },
+  { cat: 'exterior', idx: 1, label: '후면', hint: '트렁크까지' },
+  { cat: 'exterior', idx: 2, label: '좌측', hint: '옆면 전체' },
+  { cat: 'exterior', idx: 3, label: '우측', hint: '옆면 전체' },
+  { cat: 'interior', idx: 0, label: '실내', hint: '운전석 쪽' },
+  { cat: 'interior', idx: 1, label: '계기판', hint: '주행거리 나오게' },
+] as const;
+
+/** 빈 칸에 깔리는 차 실루엣. 방향마다 다르게 그려서 어느 면인지 바로 보이게 한다. */
+function CarGhost({ kind }: { kind: '정면' | '후면' | '좌측' | '우측' | '실내' | '계기판' }) {
+  const stroke = 'currentColor';
+  const common = { fill: 'none', stroke, strokeWidth: 3, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  return (
+    <svg viewBox="0 0 160 100" className="w-full h-full text-zinc-200" aria-hidden>
+      {(kind === '정면' || kind === '후면') && (
+        <>
+          <path {...common} d="M34 70V47c0-3 2-6 5-7l10-3c3-7 8-11 16-12h30c8 1 13 5 16 12l10 3c3 1 5 4 5 7v23" />
+          <path {...common} d="M52 38h56" />
+          <path {...common} d="M34 70h92" />
+          <circle {...common} cx="48" cy="70" r="6" />
+          <circle {...common} cx="112" cy="70" r="6" />
+          {kind === '정면'
+            ? <path {...common} d="M62 56h36" />
+            : <path {...common} d="M58 54h14M88 54h14" />}
+        </>
+      )}
+      {(kind === '좌측' || kind === '우측') && (
+        <g transform={kind === '우측' ? 'translate(160,0) scale(-1,1)' : undefined}>
+          <path {...common} d="M20 68V54c0-3 2-5 5-6l18-4 14-13c2-2 5-3 8-3h34c3 0 6 1 8 3l13 13 18 4c3 1 5 3 5 6v14" />
+          <path {...common} d="M20 68h123" />
+          <circle {...common} cx="48" cy="68" r="8" />
+          <circle {...common} cx="116" cy="68" r="8" />
+          <path {...common} d="M62 31v18M86 31v18M48 49h66" />
+        </g>
+      )}
+      {kind === '실내' && (
+        <>
+          <path {...common} d="M18 78c8-26 26-40 62-40s54 14 62 40" />
+          <path {...common} d="M46 78c4-14 14-22 34-22s30 8 34 22" />
+          <circle {...common} cx="60" cy="52" r="12" />
+          <path {...common} d="M48 52h24M60 40v24" />
+          <rect {...common} x="96" y="44" width="30" height="18" rx="3" />
+        </>
+      )}
+      {kind === '계기판' && (
+        <>
+          <rect {...common} x="22" y="26" width="116" height="52" rx="10" />
+          <circle {...common} cx="58" cy="52" r="16" />
+          <circle {...common} cx="102" cy="52" r="16" />
+          <path {...common} d="M58 52l9-8M102 52l-9-8" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function ShotSlot({
+  label, hint, url, busy, onPick, onClear,
+}: {
+  label: typeof SHOT_SLOTS[number]['label'];
+  hint: string;
+  url?: string;
+  busy: boolean;
+  onPick: (files: FileList) => void;
+  onClear: () => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => ref.current?.click()}
+        disabled={busy}
+        className={`relative w-full aspect-[4/3] rounded-xl border overflow-hidden transition-colors group ${
+          url ? 'border-zinc-200' : 'border-dashed border-zinc-200 hover:border-violet-400 bg-zinc-50/60'
+        }`}
+      >
+        {url ? (
+          <>
+            <img src={url} alt={label} className="w-full h-full object-cover" />
+            <span
+              role="button"
+              tabIndex={-1}
+              onClick={e => { e.stopPropagation(); onClear(); }}
+              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/55 text-white text-[12px] leading-6 opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              ×
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="absolute inset-0 flex items-center justify-center p-5">
+              <CarGhost kind={label} />
+            </span>
+            <span className="absolute inset-0 flex items-center justify-center text-xl text-zinc-300 group-hover:text-violet-400 transition-colors">
+              ＋
+            </span>
+          </>
+        )}
+        {busy && (
+          <span className="absolute inset-0 bg-white/70 flex items-center justify-center text-[11px] font-bold text-zinc-500">
+            올리는 중…
+          </span>
+        )}
+      </button>
+      <p className={`text-center text-[12px] font-bold mt-1.5 ${url ? 'text-zinc-700' : 'text-zinc-400'}`}>{label}</p>
+      {!url && <p className="text-center text-[10px] text-zinc-300 mt-0.5">{hint}</p>}
+      <input
+        ref={ref}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => { if (e.target.files?.length) onPick(e.target.files); e.target.value = ''; }}
+      />
     </div>
   );
 }
@@ -144,16 +311,17 @@ function PhotoCard({
             <p className="text-[10px] text-zinc-400">{cat.desc}</p>
           </div>
         </div>
-        <span className="text-xs font-bold text-zinc-400">{urls.length}장</span>
+        <span className="text-xs font-bold text-zinc-400">{urls.filter(Boolean).length}장</span>
       </div>
 
       <div className="p-3 space-y-2">
         {/* 사진 그리드 — 드래그로 순서 변경 */}
-        {urls.length > 0 && (
+        {urls.filter(Boolean).length > 0 && (
           <>
             <p className="text-[10px] text-zinc-300 px-0.5">사진을 드래그해서 순서를 바꿀 수 있어요</p>
             <div className="grid grid-cols-3 gap-2">
-              {urls.map((url, i) => (
+              {/* 대표 칸을 비우면 빈 문자열이 자리만 지킨다 — 썸네일로는 그리지 않는다 */}
+              {urls.map((url, i) => (!url ? null : (
                 <div
                   key={url + i}
                   draggable
@@ -184,7 +352,7 @@ function PhotoCard({
                     ×
                   </button>
                 </div>
-              ))}
+              )))}
             </div>
           </>
         )}
@@ -408,17 +576,11 @@ function SelfRegisterForm() {
       img.src = url;
     });
 
-  const handlePhotoAdd = useCallback(async (catKey: CatKey, files: FileList) => {
-    const current = Object.values(photos).flat().length;
-    const remaining = MAX_PHOTOS - current;
-    if (remaining <= 0) { alert(`사진은 최대 ${MAX_PHOTOS}장까지 등록할 수 있습니다.`); return; }
-
-    setUploading(catKey);
-    const newUrls: string[] = [];
+  /** 올려서 URL 만 받아 온다 — 뒤에 붙일지 특정 칸에 넣을지는 부르는 쪽이 정한다. */
+  const uploadFiles = useCallback(async (catKey: CatKey, files: File[]): Promise<string[]> => {
+    const urls: string[] = [];
     const requestId = `sell-${carNumber.replace(/\s/g,'') || 'unknown'}-${Date.now()}`;
-    const limited = Array.from(files).slice(0, remaining);
-
-    for (const raw of limited) {
+    for (const raw of files) {
       const file = raw.type.startsWith('image/') ? await resizeImage(raw) : raw;
       const formData = new FormData();
       formData.append('file', file);
@@ -431,18 +593,52 @@ function SelfRegisterForm() {
           body: formData,
         });
         const data = await res.json();
-        if (data.url) newUrls.push(data.url);
+        if (data.url) urls.push(data.url);
       } catch {
         // 업로드 실패 시 스킵
       }
     }
+    return urls;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carNumber]);
+
+  const handlePhotoAdd = useCallback(async (catKey: CatKey, files: FileList) => {
+    const current = Object.values(photos).flat().filter(Boolean).length;
+    const remaining = MAX_PHOTOS - current;
+    if (remaining <= 0) { alert(`사진은 최대 ${MAX_PHOTOS}장까지 등록할 수 있습니다.`); return; }
+
+    setUploading(catKey);
+    const newUrls = await uploadFiles(catKey, Array.from(files).slice(0, remaining));
     setPhotos(prev => ({ ...prev, [catKey]: [...prev[catKey], ...newUrls] }));
     // 자동 블러는 쓰지 않는다 — 개인 직거래 매물은 사는 쪽이 차량번호까지 보고 판단하는데,
     // 번호판을 가려버리면 매물을 믿기 어려워진다(차량 조회도 못 한다).
     // 개인정보가 찍힌 사진은 등록 전에 본인이 빼는 쪽으로 안내한다.
     setUploading(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carNumber, photos]);
+  }, [carNumber, photos, uploadFiles]);
+
+  /*
+    지정 칸에 한 장 — 정면·후면·좌측·우측·실내·계기판.
+
+    칸은 곧 배열의 자리다(exterior[0]=정면 …). 앞자리가 비어 있으면 빈 문자열로
+    채워 두고, 제출할 때 filter(Boolean) 으로 턴다. 자리를 따로 들고 있으면
+    드래그로 순서를 바꿨을 때 두 벌이 어긋난다.
+  */
+  const handleSlotUpload = useCallback(async (catKey: CatKey, idx: number, files: FileList) => {
+    const file = files[0];
+    if (!file) return;
+    setUploading(catKey);
+    const [url] = await uploadFiles(catKey, [file]);
+    if (url) {
+      setPhotos(prev => {
+        const arr = [...prev[catKey]];
+        while (arr.length <= idx) arr.push('');
+        arr[idx] = url;
+        return { ...prev, [catKey]: arr };
+      });
+    }
+    setUploading(null);
+  }, [uploadFiles]);
 
   const handlePhotoRemove = (catKey: CatKey, idx: number) => {
     setPhotos(prev => ({ ...prev, [catKey]: prev[catKey].filter((_, i) => i !== idx) }));
@@ -507,7 +703,10 @@ function SelfRegisterForm() {
         inspectedAt: new Date().toISOString().split('T')[0],
         registeredAt: new Date().toISOString(),
         status: 'pending',
-        photos,
+        // 빈 칸(채우지 않은 대표 컷)은 자리만 지키던 빈 문자열이라 여기서 턴다
+        photos: Object.fromEntries(
+          Object.entries(photos).map(([k, v]) => [k, (v as string[]).filter(Boolean)]),
+        ),
         specs: [
           { label: 'Year', value: String(car.year) },
           { label: 'Mileage', value: `${Number(car.mileage.replace(/,/g,'')).toLocaleString()} KM` },
@@ -571,28 +770,58 @@ function SelfRegisterForm() {
     );
   }
 
-  const totalPhotos = Object.values(photos).flat().length;
+  const totalPhotos = Object.values(photos).flat().filter(Boolean).length;
+
+  /*
+    차량 제목 — 조회가 끝나면 상단에 브랜드 로고와 함께 차 이름이 박힌다.
+
+    전에는 네 단계 내내 "셀프등록" 넉 자만 떠 있어서, 지금 어느 차를 올리는 중인지
+    위에서 확인할 방법이 없었다. 사진을 스무 장 올리다 보면 그게 생각보다 불안하다.
+  */
+  const carTitle = [car.maker, car.model, car.trim].filter(Boolean).join(' ').trim();
+  const logoSlug = brandLogoSlug(car.maker || car.model);
 
   return (
-    // PC에서 폭 좁은 내용만 화면 전체 높이에 늘어져 보여서, 한가운데 카드로 모아둔다.
-    // 모바일은 원래대로 전체화면(둥근 모서리·그림자 없음).
-    <div className="min-h-screen bg-zinc-100 flex items-stretch md:items-center justify-center md:p-8">
-     <div className="w-full max-w-2xl bg-zinc-50 flex flex-col md:rounded-2xl md:shadow-xl md:overflow-hidden md:max-h-[88vh]">
-      {/* 헤더 */}
-      <div className="bg-white border-b border-zinc-100 px-4 py-3 flex items-center gap-3 sticky top-0 z-30">
-        <button onClick={() => step === 0 ? router.back() : goBack()} className="w-8 h-8 flex items-center justify-center text-zinc-500">
-          ←
-        </button>
-        <h1 className="text-base font-black text-zinc-900 flex-1 text-center">셀프등록</h1>
-        <div className="w-8" />
+    <div className="min-h-screen bg-zinc-100">
+      {/* ── 차량 헤더 ─────────────────────────────── */}
+      <div className="bg-white border-b border-zinc-200 sticky top-0 z-30">
+        <div className="max-w-5xl mx-auto px-4 md:px-6 py-3.5 flex items-center gap-3">
+          <button
+            onClick={() => step === 0 ? router.back() : goBack()}
+            className="w-8 h-8 -ml-1 flex items-center justify-center text-zinc-400 hover:text-zinc-700 shrink-0"
+            aria-label="뒤로"
+          >
+            ←
+          </button>
+          {logoSlug && (
+            <img
+              src={`/brand-logos/${logoSlug}.png`}
+              alt=""
+              className="h-6 w-auto object-contain shrink-0"
+              onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+            />
+          )}
+          <h1 className="text-[15px] md:text-base font-black text-zinc-900 truncate">
+            {carTitle || '셀프등록'}
+          </h1>
+          {carTitle && car.year && (
+            <span className="text-[12px] font-bold text-zinc-400 shrink-0">{car.year}년</span>
+          )}
+        </div>
       </div>
 
-      <TabBar step={step} />
+      <div className="max-w-5xl mx-auto md:px-6 md:py-8">
+        <div className="bg-white md:rounded-2xl md:border md:border-zinc-200 md:shadow-sm overflow-hidden">
+          <StepStrip step={step} />
 
-      <div className="flex-1 overflow-y-auto md:min-h-[420px]">
+          <div className="grid md:grid-cols-[190px_1fr]">
+            <StepNav step={step} onJump={setStep} />
+
+            <div className="min-w-0">
+      <div className="md:min-h-[520px]">
       {/* ══ STEP 0: 차량정보 ══════════════════════════ */}
       {step === 0 && (
-        <div className="flex-1 px-4 py-5 space-y-4 max-w-lg mx-auto w-full">
+        <div className="px-4 md:px-8 py-5 md:py-8 space-y-5 w-full">
 
           {/* 자동차등록증 스캔 */}
           {ocrDone ? (
@@ -751,20 +980,37 @@ function SelfRegisterForm() {
                   ];
                   return (
                     <div className="space-y-2">
-                      <div className="flex flex-wrap gap-2">
-                        {COLORS.map(c => (
-                          <button
-                            key={c.ko}
-                            type="button"
-                            onClick={() => setCar(p => ({ ...p, color: p.color === c.ko ? '' : c.ko }))}
-                            className={`w-8 h-8 rounded-full border-2 transition-all ${car.color === c.ko ? 'border-violet-500 scale-110 shadow-md' : 'border-transparent hover:border-zinc-300'}`}
-                            style={{ backgroundColor: c.hex }}
-                            title={c.ko}
-                          />
-                        ))}
+                      {/*
+                        색 이름을 칩 밑에 적는다. 전에는 동그라미만 열넷이 깔려서
+                        "은색"과 "회색", "남색"과 "파란색"을 눈으로 구분해 고르라는 화면이었다.
+                      */}
+                      <div className="flex flex-wrap gap-x-3 gap-y-2.5">
+                        {COLORS.map(c => {
+                          const on = car.color === c.ko;
+                          return (
+                            <button
+                              key={c.ko}
+                              type="button"
+                              onClick={() => setCar(p => ({ ...p, color: on ? '' : c.ko }))}
+                              className="flex flex-col items-center gap-1 w-11 group"
+                            >
+                              <span
+                                className={`w-9 h-9 rounded-full border transition-all ${
+                                  on
+                                    ? 'border-zinc-900 ring-2 ring-offset-2 ring-zinc-900 scale-105'
+                                    : 'border-zinc-200 group-hover:border-zinc-400'
+                                }`}
+                                style={{ backgroundColor: c.hex }}
+                              />
+                              <span className={`text-[10px] leading-none ${on ? 'font-black text-zinc-900' : 'font-medium text-zinc-400'}`}>
+                                {c.ko}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                       {car.color && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 pt-1">
                           <span className="text-xs text-zinc-500">선택:</span>
                           <span className="text-xs font-bold text-zinc-700">{car.color}</span>
                           <button type="button" onClick={() => setCar(p=>({...p,color:''}))} className="text-[10px] text-zinc-400 hover:text-zinc-600">✕</button>
@@ -787,15 +1033,50 @@ function SelfRegisterForm() {
 
       {/* ══ STEP 1: 사진 ════════════════════════════ */}
       {step === 1 && (
-        <div className="flex-1 px-4 py-5 space-y-3 max-w-lg mx-auto w-full">
-          <div className="flex items-center justify-between mb-1">
-            <p className="text-sm font-bold text-zinc-700">사진 등록</p>
-            <span className="text-xs text-zinc-400">총 {totalPhotos}장</span>
+        <div className="px-4 md:px-8 py-5 md:py-8 space-y-4 w-full">
+          <div className="flex items-end justify-between">
+            <div>
+              <h2 className="text-lg font-black text-zinc-900">차량 사진등록</h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                아래 여섯 컷만 채워도 충분합니다. 많을수록 문의가 빨리 붙습니다.
+              </p>
+            </div>
+            <span className="text-xs font-bold text-zinc-400 shrink-0">
+              총 <strong className="text-zinc-700">{totalPhotos}</strong>장 / 최대 {MAX_PHOTOS}장
+            </span>
           </div>
-          <p className="text-xs text-zinc-400 mb-2">사진이 많을수록 딜러 관심도 3배 증가해요. 외관은 필수입니다.</p>
-          <div className="bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 text-[11px] text-blue-700 mb-1">
-            🔒 업로드된 사진의 번호판·얼굴·주민번호는 자동으로 블러 처리됩니다.
+
+          {/* 대표 여섯 컷 — 빈 칸이 보이면 사람은 그걸 채운다 */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {SHOT_SLOTS.map(slot => (
+              <ShotSlot
+                key={slot.label}
+                label={slot.label}
+                hint={slot.hint}
+                url={photos[slot.cat][slot.idx] || undefined}
+                busy={uploading === slot.cat}
+                onPick={files => handleSlotUpload(slot.cat, slot.idx, files)}
+                onClear={() => setPhotos(prev => {
+                  const arr = [...prev[slot.cat]];
+                  arr[slot.idx] = '';
+                  return { ...prev, [slot.cat]: arr };
+                })}
+              />
+            ))}
           </div>
+
+          <div className="bg-blue-50 border border-blue-100 rounded-xl px-3.5 py-2.5 text-[11px] text-blue-700 leading-relaxed">
+            번호판은 가리지 않으셔도 됩니다 — 사는 분이 차량 조회로 확인하는 자리입니다.
+            다만 <strong>얼굴·주소·서류가 찍힌 사진은 올리기 전에 빼 주세요.</strong>
+          </div>
+
+          <div className="pt-2 border-t border-zinc-100">
+            <p className="text-sm font-black text-zinc-700 mb-1">더 올리기</p>
+            <p className="text-xs text-zinc-400 mb-3">
+              휠·타이어·엔진룸·옵션·흠집 등 보여 주고 싶은 곳을 자유롭게 추가하세요.
+            </p>
+          </div>
+
           {PHOTO_CATS.map(cat => (
             <PhotoCard
               key={cat.key}
@@ -807,7 +1088,7 @@ function SelfRegisterForm() {
               onReorder={(from, to) => handlePhotoReorder(cat.key, from, to)}
             />
           ))}
-          {photos.exterior.length === 0 && (
+          {photos.exterior.filter(Boolean).length === 0 && (
             <div className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 text-xs text-amber-700">
               외관 사진은 필수입니다. 전면·측면·후면을 촬영해주세요.
             </div>
@@ -817,7 +1098,7 @@ function SelfRegisterForm() {
 
       {/* ══ STEP 2: 가격·설명 ════════════════════════ */}
       {step === 2 && (
-        <div className="flex-1 px-4 py-5 space-y-4 max-w-lg mx-auto w-full">
+        <div className="px-4 md:px-8 py-5 md:py-8 space-y-5 w-full">
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-zinc-100 space-y-4">
             <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest">판매 정보</p>
 
@@ -972,7 +1253,7 @@ function SelfRegisterForm() {
 
       {/* ══ STEP 3: 확인 ═════════════════════════════ */}
       {step === 3 && (
-        <div className="flex-1 px-4 py-5 space-y-4 max-w-lg mx-auto w-full">
+        <div className="px-4 md:px-8 py-5 md:py-8 space-y-5 w-full">
           {/* 등록 요약 */}
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-zinc-100">
             <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-3">등록 정보 확인</p>
@@ -1027,26 +1308,34 @@ function SelfRegisterForm() {
 
       </div>
 
-      {/* ── 하단 다음 버튼 ──────────────────────────── */}
+      {/* ── 하단 단계 이동 ──────────────────────────
+          레퍼런스처럼 왼쪽에 이전 단계, 오른쪽에 다음 단계를 둔다. 가운데 꽉 찬
+          보라 막대 하나보다, 어디서 왔고 어디로 가는지가 버튼에 적혀 있는 편이 낫다. */}
       {step < 3 && (
-        <div className="bg-white border-t border-zinc-100 px-4 py-3 safe-area-bottom">
-          <div className="max-w-lg mx-auto flex gap-3">
-            {step > 0 && (
-              <button onClick={goBack} className="w-20 py-3.5 rounded-xl border border-zinc-200 text-sm font-semibold text-zinc-500">
-                이전
-              </button>
-            )}
+        <div className="bg-white border-t border-zinc-100 px-4 md:px-8 py-4 safe-area-bottom flex items-center gap-3">
+          {step > 0 ? (
             <button
-              onClick={goNext}
-              disabled={step === 1 && uploading !== null}
-              className="flex-1 py-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white font-extrabold text-sm transition-colors"
+              onClick={goBack}
+              className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-zinc-200 text-[13px] font-bold text-zinc-600 hover:border-zinc-400 transition-colors"
             >
-              {step === 1 ? `다음 (사진 ${totalPhotos}장)` : `다음 (${STEPS[step + 1]})`}
+              <span className="text-zinc-400">‹</span> {STEPS[step - 1]}
             </button>
-          </div>
+          ) : <span />}
+
+          <button
+            onClick={goNext}
+            disabled={step === 1 && uploading !== null}
+            className="ml-auto inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-white font-black text-[13px] px-7 py-3.5 rounded-xl transition-colors"
+          >
+            {step === 1 ? `${STEPS[step + 1]} (사진 ${totalPhotos}장)` : STEPS[step + 1]}
+            <span className="text-white/60">›</span>
+          </button>
         </div>
       )}
-     </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
