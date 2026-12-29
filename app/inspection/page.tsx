@@ -27,6 +27,7 @@ import PrivacyModal from '@/components/PrivacyModal';
 import {
   CarOrigin, EV_SURCHARGE, INSPECTION_TYPES, InspectionType, PROMO_LABEL, UNION_MEMBER_PRICE,
   NIGHT_FROM_HOUR, OFFHOUR_SURCHARGE, classesFor, isPromoPrice, listPriceFor, offHourReason,
+  promoSupplyFor, vatOf,
   priceFor, unionPriceFor,
 } from '@/lib/inspectionPricing';
 
@@ -185,6 +186,8 @@ function InspectionInner() {
     내려 받는 건 쉬워도 내린 자리에서 올리는 건 어려워서, 정가를 계속 눈에 둔다.
   */
   const promoOn = carClass ? isPromoPrice(origin, carClass) : false;
+  // 공급가 — 세금계산서에 올라갈 숫자다. 조합임원 특가가 더 싸게 걸리면 그 값은 정액이라 안 보여 준다.
+  const promoSupply = carClass && !unionMember ? promoSupplyFor(origin, carClass) : null;
   const strikePrice = carClass && promoOn
     ? (listPriceFor(origin, carClass) ?? 0) + (isEv ? EV_SURCHARGE : 0)
     : null;
@@ -688,6 +691,12 @@ function InspectionInner() {
                   {won(inspectionFee)}
                 </span>
               </div>
+              {/* 공급가·부가세를 갈라 적는다 — 세금계산서를 받으시는 분들이 그대로 옮겨 적을 수 있게 */}
+              {promoSupply != null && (
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <span className="pl-2">공급가 {won(promoSupply)} + 부가세 {won(vatOf(promoSupply))}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">거리 할증</span>
                 <span className="font-bold text-slate-800">

@@ -18,7 +18,7 @@ import { getCurrentAddress } from '@/lib/currentLocation';
 import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
 import {
   NIGHT_FROM_HOUR, OFFHOUR_SURCHARGE, PROMO_LABEL, UNION_FREE_LIMIT, UNION_MEMBER_PRICE,
-  offHourReason, promoActive,
+  offHourReason, promoActive, vatOf, withVat,
 } from '@/lib/inspectionPricing';
 
 const API = 'https://carvior.kr/api/v1';
@@ -79,8 +79,8 @@ const won = (n: number) => `${n.toLocaleString()}원`;
   반올림을 한 곳에 몰아 둔다. 화면 여기저기서 따로 곱하면 1원씩 어긋난 값이
   세금계산서와 맞지 않게 된다.
 */
-const vatOf = (supply: number) => Math.round(supply * 0.1);
-const withVat = (supply: number) => supply + vatOf(supply);
+// (vatOf/withVat 는 lib/inspectionPricing 에서 가져온다 — 고객 화면과 1원도 어긋나면 안 된다)
+
 
 export default function DealerInspectionPage() {
   const [carOrigin, setCarOrigin] = useState<CarOrigin>('DOMESTIC');

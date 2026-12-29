@@ -102,22 +102,40 @@ const PRICE: Record<CarOrigin, Record<string, number>> = {
 export const PROMO_UNTIL: string | null = '2027-01-31';
 export const PROMO_LABEL = '물량 확보 프로모션';
 
-const PROMO_PRICE: Record<CarOrigin, Record<string, number>> = {
+/*
+  ⚠ 프로모션표는 **공급가**다. 부가세는 아래 priceFor() 가 10% 를 붙여 돌려준다.
+
+  처음에 VAT 포함 금액(77,000 / 87,000 / 97,000 …)으로 적었다가 갈아엎었다.
+  87,000 을 1.1 로 나누면 공급가가 79,090.9 원이라 세금계산서에 적을 숫자가 안 나온다.
+  공급가를 10,000 씩 올리고 부가세를 정상으로 붙여야 양쪽이 다 떨어진다 —
+  70,000 + 7,000 = 77,000, 80,000 + 8,000 = 88,000.
+*/
+const PROMO_SUPPLY: Record<CarOrigin, Record<string, number>> = {
   DOMESTIC: {
-    light: 77_000,
-    small: 87_000,
-    mid: 97_000,
-    semilarge: 107_000,
-    large: 117_000,
+    light: 70_000,      // → 77,000
+    small: 80_000,      // → 88,000
+    mid: 90_000,        // → 99,000
+    semilarge: 100_000, // → 110,000
+    large: 110_000,     // → 121,000
   },
   IMPORTED: {
-    light: 99_000,
-    small: 109_000,
-    mid: 119_000,
-    semilarge: 129_000,
-    large: 139_000,
+    light: 90_000,      // → 99,000
+    small: 100_000,     // → 110,000
+    mid: 110_000,       // → 121,000
+    semilarge: 120_000, // → 132,000
+    large: 130_000,     // → 143,000
   },
 };
+
+/** 부가세 — 공급가의 10%. 반올림을 한 곳에 몰아 둬야 화면마다 1원씩 어긋나지 않는다. */
+export const vatOf = (supply: number) => Math.round(supply * 0.1);
+export const withVat = (supply: number) => supply + vatOf(supply);
+
+/** 프로모션 공급가(부가세 전). 없으면 null — 그 차급은 프로모션 대상이 아니다. */
+export function promoSupplyFor(origin: CarOrigin, classKey: string): number | null {
+  if (!promoActive()) return null;
+  return PROMO_SUPPLY[origin]?.[classKey] ?? null;
+}
 
 /**
  * 프로모션이 아직 살아 있는지.
@@ -142,7 +160,9 @@ export function listPriceFor(origin: CarOrigin, classKey: string): number | null
   표를 고치면 안내도 같이 따라오게 여기서 계산한다 — 다시는 손으로 적지 말 것.
 */
 export const LOWEST_PRICE = Math.min(
-  ...Object.values(promoActive() ? PROMO_PRICE : PRICE).flatMap((tier) => Object.values(tier)),
+  ...Object.values(promoActive() ? PROMO_SUPPLY : PRICE).flatMap((tier) =>
+    Object.values(tier).map((v) => (promoActive() ? withVat(v) : v)),
+  ),
 );
 
 /**
@@ -151,8 +171,10 @@ export const LOWEST_PRICE = Math.min(
  * 홈·가이드·FAQ 세 군데가 각자 숫자를 적고 있다가 표와 어긋났다. 여기서 끌어 쓴다.
  */
 export function lowestFor(origin: CarOrigin): number {
-  const tier = promoActive() ? (PROMO_PRICE[origin] ?? PRICE[origin]) : PRICE[origin];
-  return Math.min(...Object.values(tier));
+  if (promoActive() && PROMO_SUPPLY[origin]) {
+    return withVat(Math.min(...Object.values(PROMO_SUPPLY[origin])));
+  }
+  return Math.min(...Object.values(PRICE[origin]));
 }
 
 /** 수입 최고가 — "국산 N원 ~ 수입 M원" 안내에 쓴다(프로모션에서 빠진 슈퍼카 포함). */
@@ -215,8 +237,26 @@ export const FIXED_HOLIDAYS_MMDD = [
   '12-25', // 성탄절
 ];
 
-/** 음력 공휴일 — 확정된 날짜만 'YYYY-MM-DD' 로 넣는다. */
-export const LUNAR_HOLIDAYS: string[] = [];
+/*
+  음력 기준 공휴일과 대체공휴일 — 해마다 양력 날짜가 바뀌어서 연도별로 적는다.
+
+  ⚠ 2028년이 되기 전에 다음 해를 추가할 것. 비어 있으면 그 연휴에 할증이 안 붙는다.
+  ⚠ 토·일과 겹치는 날도 그냥 적어 둔다 — 어차피 주말로 한 번만 잡히고,
+    빼 두면 나중에 달력을 다시 맞춰 봐야 한다.
+*/
+export const LUNAR_HOLIDAYS: string[] = [
+  // 2027년 설 연휴 (설날 2/7, 2/9 대체공휴일)
+  '2027-02-06',
+  '2027-02-07',
+  '2027-02-08',
+  '2027-02-09',
+  // 부처님오신날
+  '2027-05-13',
+  // 2027년 추석 연휴 (추석 9/15)
+  '2027-09-14',
+  '2027-09-15',
+  '2027-09-16',
+];
 
 export type OffHourReason = '공휴일' | '주말' | '야간';
 
@@ -273,22 +313,20 @@ export function classesFor(origin: CarOrigin): CarClass[] {
 }
 
 /**
- * 실제로 받는 금액.
+ * 실제로 받는 금액 — **부가세까지 포함된 입금액**이다.
  *
- * 프로모션이 살아 있으면 프로모션가, 아니면 정상가. 프로모션표에 없는 차급
- * (스포츠카·슈퍼카)은 프로모션 중에도 정상가 그대로다.
+ * 프로모션 중이면 공급가에 10% 를 붙여 돌려준다(70,000 → 77,000).
+ * 프로모션표에 없는 차급(스포츠카·슈퍼카)은 정상가 그대로다.
  */
 export function priceFor(origin: CarOrigin, classKey: string): number | null {
-  if (promoActive()) {
-    const promo = PROMO_PRICE[origin]?.[classKey];
-    if (promo != null) return promo;
-  }
+  const supply = promoSupplyFor(origin, classKey);
+  if (supply != null) return withVat(supply);
   return PRICE[origin][classKey] ?? null;
 }
 
 /** 프로모션으로 깎이는 차급인지 — 취소선을 그릴지 판단한다. */
 export function isPromoPrice(origin: CarOrigin, classKey: string): boolean {
-  return promoActive() && PROMO_PRICE[origin]?.[classKey] != null;
+  return promoSupplyFor(origin, classKey) != null;
 }
 
 // 검차 종류 — 서버의 requestType과 같은 값이라 바꾸면 안 된다.
