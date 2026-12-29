@@ -5,8 +5,17 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { NIGHT_FROM_HOUR, OFFHOUR_SURCHARGE, PROMO_LABEL, lowestFor, promoActive } from '@/lib/inspectionPricing';
 
 const NOTICES = [
+  // 프로모션 공지는 살아 있는 동안만 맨 위에 건다 — 끝난 혜택이 목록에 남으면 그게 거짓말이 된다.
+  ...(promoActive()
+    ? [{
+        title: `검차비 ${PROMO_LABEL} — 딜러·조합·고객 모두 국산 ${lowestFor('DOMESTIC').toLocaleString()}원부터`,
+        date: '2026.12.29',
+        href: '/notice',
+      }]
+    : []),
   { title: '조합임원 검차 상사별 1건 무료 · 차급 무관 99,000원 특가', date: '2026.12.17', href: '/notice' },
   { title: '홈페이지 주소가 carvior.kr 로 바뀝니다', date: '2026.12.04', href: '/notice' },
   { title: '카비어 법인전환 안내', date: '2026.10.28', href: '/notice' },
@@ -36,7 +45,7 @@ const FAQS: { tag: string; q: string; a: string; href?: string }[] = [
     // 태그가 이미 "검차"라 질문에 또 "검차"를 넣으면 화면에서 두 번 겹쳐 보인다.
     tag: '검차',
     q: '비용은 얼마인가요?',
-    a: '차급에 따라 달라집니다. 국산차는 10만원부터, 수입차는 12만원부터이고 출장비는 따로 받지 않습니다. 진단평가사가 차량이 있는 곳으로 직접 방문합니다.',
+    a: `차급에 따라 달라집니다. 국산차는 ${(lowestFor('DOMESTIC') / 10000).toLocaleString()}만원부터, 수입차는 ${(lowestFor('IMPORTED') / 10000).toLocaleString()}만원부터입니다. 진단평가사가 차량이 있는 곳으로 직접 방문하며, 왕복 50km 이상이면 거리 할증이, 토·일과 공휴일 및 ${NIGHT_FROM_HOUR}시 이후 방문은 +${OFFHOUR_SURCHARGE.toLocaleString()}원이 붙습니다.`,
   },
   // ⚠ 딜러 출장검차 요금을 여기 적지 말 것 — 딜러 전용이라 일반 고객에게
   //    보이면 안 된다(2026-11-25 유저 지시).

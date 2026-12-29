@@ -16,7 +16,10 @@ import { BANK_INFO } from '@/lib/bank';
 import { useVisitDates } from '@/lib/useVisitDates';
 import { getCurrentAddress } from '@/lib/currentLocation';
 import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
-import { UNION_FREE_LIMIT, UNION_MEMBER_PRICE } from '@/lib/inspectionPricing';
+import {
+  NIGHT_FROM_HOUR, OFFHOUR_SURCHARGE, PROMO_LABEL, UNION_FREE_LIMIT, UNION_MEMBER_PRICE,
+  offHourReason, promoActive,
+} from '@/lib/inspectionPricing';
 
 const API = 'https://carvior.kr/api/v1';
 
@@ -26,11 +29,17 @@ const API = 'https://carvior.kr/api/v1';
 // 5톤 초과는 차마다 손이 많이 달라서 가격을 못 박는다 — 선택지로 두지 않고
 // NEGOTIATION_TEL로 협의하도록 돌린다(선택지로 두면 금액이 0원으로 접수된다).
 // 중고 시세 8천만원 초과 차량도 같은 이유로 온라인 접수를 받지 않는다.
+//
+// ⚠ base 는 **공급가(VAT 별도)**다. 화면에는 base + VAT 가 찍힌다.
+// promo 는 2026-12-29 물량 확보 프로모션가로, 역시 공급가다 —
+// 70,000 → 77,000 / 90,000 → 99,000 으로 고객·조합임원과 **받는 돈이 같아진다**.
+// 프로모션이 끝나면 lib/inspectionPricing 의 PROMO_UNTIL 하나만 넘기면
+// base 로 돌아간다. base 를 덮어쓰지 말 것 — 돌아갈 자리가 없어진다.
 const CAR_PRICING = {
-  DOMESTIC: { label: '국산차', sub: null, base: 100_000 },
-  IMPORTED: { label: '수입차', sub: null, base: 130_000 },
-  CARGO_SMALL: { label: '화물 1~1.2톤', sub: '봉고 · 포터', base: 130_000 },
-  CARGO_3_5T: { label: '화물 3.5톤', sub: '5톤까지', base: 150_000 },
+  DOMESTIC: { label: '국산차', sub: null, base: 100_000, promo: 70_000 },
+  IMPORTED: { label: '수입차', sub: null, base: 130_000, promo: 90_000 },
+  CARGO_SMALL: { label: '화물 1~1.2톤', sub: '봉고 · 포터', base: 130_000, promo: 90_000 },
+  CARGO_3_5T: { label: '화물 3.5톤', sub: '5톤까지', base: 150_000, promo: 100_000 },
 } as const;
 type CarOrigin = keyof typeof CAR_PRICING;
 
@@ -47,7 +56,7 @@ const FEATURES = [
   { title: '100+ 항목 점검', desc: '사고·교환·판금·누유·하부 등' },
   { title: '사진·진단보고서', desc: '상세 리포트 제공' },
   { title: '원하는 장소로 방문', desc: '매물 위치로 직접 출장' },
-  { title: '주말·야간 할증 없음', desc: '언제든 동일한 요금' },
+  { title: '주말·야간도 방문', desc: '토·일·공휴일·야간 +20,000원' },
 ];
 
 const BENEFITS = [
@@ -63,6 +72,15 @@ const TIME_SLOTS = [
 ];
 
 const won = (n: number) => `${n.toLocaleString()}원`;
+
+/*
+  부가세 — 공급가의 10%. 70,000 → 7,000, 합계 77,000.
+
+  반올림을 한 곳에 몰아 둔다. 화면 여기저기서 따로 곱하면 1원씩 어긋난 값이
+  세금계산서와 맞지 않게 된다.
+*/
+const vatOf = (supply: number) => Math.round(supply * 0.1);
+const withVat = (supply: number) => supply + vatOf(supply);
 
 export default function DealerInspectionPage() {
   const [carOrigin, setCarOrigin] = useState<CarOrigin>('DOMESTIC');
@@ -187,10 +205,25 @@ export default function DealerInspectionPage() {
   const unionFreeNow =
     unionMember && !!unionFree && unionFree.remaining > 0 && !!unionFree.eligible && !unionFree.shopUsed;
 
-  const base = CAR_PRICING[carOrigin].base;
+  /*
+    검차비 — 프로모션이 살아 있으면 promo(공급가)로 받는다.
+
+    정가는 listBase 로 남겨 두고 화면에 취소선으로 같이 띄운다. 내려 받는 건 쉬워도
+    내린 자리에서 올리는 건 어려워서, "원래 얼마였는지" 를 계속 보여 준다.
+  */
+  const promoOn = promoActive();
+  const listBase = CAR_PRICING[carOrigin].base;
+  const base = promoOn ? CAR_PRICING[carOrigin].promo : listBase;
   const surcharge = estimate?.surcharge ?? 0;
   const supply = base + surcharge;
-  const vat = Math.round(supply * 0.1);
+  const vat = vatOf(supply);
+  /*
+    주말·야간·공휴일 — 평가사가 가장 안 잡히는 시간대라 그 시간에 나올 사람을 만들기 위한 할증.
+    ⚠ VAT 포함 정액이라 공급가에 섞지 않고 총액에 더한다 — 안내문의 20,000원이 그대로 붙어야 한다.
+  */
+  const offReason = offHourReason(date, time);
+  const offFee = offReason ? OFFHOUR_SURCHARGE : 0;
+  const listTotal = withVat(listBase + surcharge) + offFee;
   /*
     조합임원 금액 — 검차비만 특가로 깎고 **거리 할증은 그대로 받는다**(2026-12-15 결정).
 
@@ -202,10 +235,26 @@ export default function DealerInspectionPage() {
     부가세는 더하지 않는다. 99,000원은 공지에 떨어진 값 그대로(VAT 포함)로 두고,
     할증도 안내문에 적힌 숫자(+20,000 / +40,000) 그대로 받는다.
 
+    ⚠ 프로모션 중에는 조합임원도 **일반 프로모션가와 같은 쪽(싼 쪽)** 으로 간다
+    (2026-12-29 결정 — 딜러·조합·고객 세 경로를 같은 금액으로). 그대로 뒀다면
+    국산 프로모션가 77,000 을 두고 조합임원만 99,000 을 내는 역전이 생긴다.
+
     선착순 무료 건은 0원 그대로다 — 다섯 분뿐인 판촉인데 "무료"라고 해 놓고 할증을
     받으면 그게 더 큰 문제가 된다.
   */
-  const total = unionFreeNow ? 0 : unionMember ? UNION_MEMBER_PRICE + surcharge : supply + vat;
+  // 할증을 뺀 검차비만(VAT 포함) 비교한다 — 할증은 조합임원도 그대로 내기 때문이다.
+  const unionFee = Math.min(UNION_MEMBER_PRICE, Math.round(base * 1.1));
+  /*
+    총액.
+     · 무료 건은 0원 그대로 — "무료"라 해 놓고 할증을 받으면 그게 더 큰 문제가 된다.
+     · 조합임원은 unionFee(VAT 포함 정액)에 거리·시간 할증만 더한다.
+     · 일반은 supply(검차비+거리할증)에 VAT 를 붙이고, 시간 할증을 더한다.
+  */
+  const total = unionFreeNow
+    ? 0
+    : unionMember
+      ? unionFee + surcharge + offFee
+      : supply + vat + offFee;
 
   const submit = async () => {
     if (!form.dealerName.trim()) return alert('상호(또는 성함)를 입력해주세요.');
@@ -241,10 +290,11 @@ export default function DealerInspectionPage() {
             unionMember
               ? unionFreeNow
                 ? '[조합임원] 상사별 1건 무료 대상 — 확인 필요'
-                : `[조합임원] 특가 ${UNION_MEMBER_PRICE.toLocaleString()}원 — 확인 필요`
+                : `[조합임원] 특가 ${won(unionFee)} — 확인 필요`
               : null,
             form.memo.trim(),
             estimate?.roundTripKm != null ? `[출장비] 왕복 약 ${estimate.roundTripKm}km · 할증 ${won(surcharge)}` : null,
+            offReason ? `[시간 할증] ${offReason} · ${won(offFee)}` : null,
           ].filter(Boolean).join('\n'),
         }),
       });
@@ -355,21 +405,51 @@ export default function DealerInspectionPage() {
             활성화된 진단평가사 중 매물 위치와 가장 가까운 평가사를 기준으로 직선거리(왕복)를
             계산해 출장비가 자동으로 산출됩니다.
           </p>
+          {/* 프로모션 띠 — 왜 값이 내려가 있는지 먼저 말한다 */}
+          {promoOn && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-violet-600 px-5 py-3.5">
+              <span className="text-[10px] font-black text-violet-900 bg-white/90 px-2 py-1 rounded-md">한시 적용가</span>
+              <p className="text-[13px] font-bold text-white">
+                {PROMO_LABEL} — 딜러·조합임원·일반 고객 모두 같은 금액으로 받습니다
+              </p>
+            </div>
+          )}
+
+          {/* ⚠ 숫자를 손으로 적지 않는다. 전에 상수와 어긋나 틀린 금액이 한참 떠 있었다. */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-slate-200 p-5">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs font-black text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">국산차</span>
-                <p className="text-2xl font-black text-slate-900">100,000<span className="text-sm font-bold text-slate-400">원</span></p>
-              </div>
-              <p className="text-[11px] text-slate-400 mt-2 text-right">VAT 별도</p>
-            </div>
-            <div className="rounded-2xl border border-violet-200 bg-violet-50/40 p-5">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs font-black text-violet-700 bg-violet-100 px-2.5 py-1 rounded-full">수입차</span>
-                <p className="text-2xl font-black text-violet-700">130,000<span className="text-sm font-bold text-violet-400">원</span></p>
-              </div>
-              <p className="text-[11px] text-violet-400 mt-2 text-right">VAT 별도</p>
-            </div>
+            {(['DOMESTIC', 'IMPORTED'] as const).map((key) => {
+              const row = CAR_PRICING[key];
+              const accent = key === 'IMPORTED';
+              return (
+                <div
+                  key={key}
+                  className={`rounded-2xl border p-5 ${accent ? 'border-violet-200 bg-violet-50/40' : 'border-slate-200'}`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className={`text-xs font-black px-2.5 py-1 rounded-full ${accent ? 'text-violet-700 bg-violet-100' : 'text-slate-500 bg-slate-100'}`}>
+                      {row.label}
+                    </span>
+                    <div className="text-right">
+                      {promoOn && (
+                        <p className="text-[12px] font-bold text-slate-400 line-through leading-none mb-1">
+                          {withVat(row.base).toLocaleString()}원
+                        </p>
+                      )}
+                      <p className={`text-2xl font-black ${accent ? 'text-violet-700' : 'text-slate-900'}`}>
+                        {withVat(promoOn ? row.promo : row.base).toLocaleString()}
+                        <span className={`text-sm font-bold ${accent ? 'text-violet-400' : 'text-slate-400'}`}>원</span>
+                      </p>
+                    </div>
+                  </div>
+                  {/* 세금계산서를 받으시는 분들이라 공급가와 부가세를 갈라서 적는다 */}
+                  <p className={`text-[11px] mt-2 text-right ${accent ? 'text-violet-400' : 'text-slate-400'}`}>
+                    공급가 {(promoOn ? row.promo : row.base).toLocaleString()}원
+                    {' + '}
+                    부가세 {vatOf(promoOn ? row.promo : row.base).toLocaleString()}원
+                  </p>
+                </div>
+              );
+            })}
           </div>
 
           {/* 고가 차량 — 톤수와 같은 이유로 온라인 정찰에서 뺀다 */}
@@ -387,23 +467,31 @@ export default function DealerInspectionPage() {
           <div className="mt-3 rounded-2xl border border-slate-200 overflow-hidden">
             <div className="flex items-center gap-2 px-5 py-3 bg-slate-50 border-b border-slate-200">
               <span className="text-xs font-black text-slate-700">화물차</span>
-              <span className="text-[11px] text-slate-400">톤수 기준 · VAT 별도</span>
+              <span className="text-[11px] text-slate-400">톤수 기준 · VAT 포함</span>
             </div>
             <ul className="divide-y divide-slate-100">
-              <li className="flex items-center justify-between gap-3 px-5 py-3.5">
-                <span className="text-sm text-slate-700">
-                  1톤 · 1.2톤
-                  <span className="block text-[11px] text-slate-400 mt-0.5">봉고 · 포터 등 — 수입차와 동일 기준</span>
-                </span>
-                <span className="text-lg font-black text-slate-900 shrink-0">130,000<span className="text-xs font-bold text-slate-400">원</span></span>
-              </li>
-              <li className="flex items-center justify-between gap-3 px-5 py-3.5">
-                <span className="text-sm text-slate-700">
-                  3.5톤
-                  <span className="block text-[11px] text-slate-400 mt-0.5">5톤까지</span>
-                </span>
-                <span className="text-lg font-black text-slate-900 shrink-0">150,000<span className="text-xs font-bold text-slate-400">원</span></span>
-              </li>
+              {(['CARGO_SMALL', 'CARGO_3_5T'] as const).map((key) => {
+                const row = CAR_PRICING[key];
+                return (
+                  <li key={key} className="flex items-center justify-between gap-3 px-5 py-3.5">
+                    <span className="text-sm text-slate-700">
+                      {row.label.replace('화물 ', '')}
+                      <span className="block text-[11px] text-slate-400 mt-0.5">{row.sub}</span>
+                    </span>
+                    <span className="text-right shrink-0">
+                      {promoOn && (
+                        <span className="block text-[11px] font-bold text-slate-400 line-through leading-none mb-0.5">
+                          {withVat(row.base).toLocaleString()}원
+                        </span>
+                      )}
+                      <span className="text-lg font-black text-slate-900">
+                        {withVat(promoOn ? row.promo : row.base).toLocaleString()}
+                        <span className="text-xs font-bold text-slate-400">원</span>
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
               <li className="flex items-center justify-between gap-3 px-5 py-3.5 bg-slate-50/60">
                 <span className="text-sm text-slate-700">
                   5톤 초과
@@ -422,6 +510,17 @@ export default function DealerInspectionPage() {
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-8">
               <p className="text-sm text-slate-600">50km 이상 <strong className="text-slate-900">+20,000원</strong></p>
               <p className="text-sm text-slate-600">100km 이상 <strong className="text-slate-900">+40,000원</strong></p>
+            </div>
+          </div>
+
+          {/* 시간 할증 — 평가사가 가장 안 잡히는 시간대다. 미리 적어 두지 않으면 접수 후 분쟁이 된다. */}
+          <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/50 p-5">
+            <p className="text-xs font-black text-amber-900 mb-3">
+              주말 · 야간 · 공휴일 <span className="font-normal text-amber-600">(겹쳐도 한 번만)</span>
+            </p>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-8">
+              <p className="text-sm text-amber-900">토 · 일 · 공휴일 <strong>+{OFFHOUR_SURCHARGE.toLocaleString()}원</strong></p>
+              <p className="text-sm text-amber-900">{NIGHT_FROM_HOUR}시 이후 방문 <strong>+{OFFHOUR_SURCHARGE.toLocaleString()}원</strong></p>
             </div>
           </div>
         </section>
@@ -452,11 +551,11 @@ export default function DealerInspectionPage() {
                   <span className="font-black text-amber-800">조합임원입니다</span>
                   <span className="block text-[11px] text-slate-600 mt-0.5 leading-relaxed">
                     {unionFree == null
-                      ? `차급과 관계없이 ${UNION_MEMBER_PRICE.toLocaleString()}원`
+                      ? `차급과 관계없이 ${won(unionFee)}`
                       : unionFree.remaining <= 0
-                        ? `무료 자리(${UNION_FREE_LIMIT}개 상사)가 모두 찼습니다. 차급 무관 ${UNION_MEMBER_PRICE.toLocaleString()}원으로 접수됩니다`
+                        ? `무료 자리(${UNION_FREE_LIMIT}개 상사)가 모두 찼습니다. 차급 무관 ${won(unionFee)}으로 접수됩니다`
                         : unionFree.shopUsed
-                          ? `이 상사는 무료 검차를 이미 쓰셨습니다. 차급 무관 ${UNION_MEMBER_PRICE.toLocaleString()}원으로 접수됩니다`
+                          ? `이 상사는 무료 검차를 이미 쓰셨습니다. 차급 무관 ${won(unionFee)}으로 접수됩니다`
                           : unionFree.eligible
                             ? `상사별 1건 무료 — ${UNION_FREE_LIMIT}개 상사 중 ${unionFree.remaining}자리 남았습니다`
                             : `상사별 1건 무료 — ${unionFree.remaining}자리 남았습니다 (소속 승인이 필요합니다)`}
@@ -692,7 +791,7 @@ export default function DealerInspectionPage() {
                 <div className="space-y-1.5 text-sm">
                   <Row
                     label={unionFreeNow ? '조합임원 무료 (상사별 1건)' : '조합임원 특가 (차급 무관)'}
-                    value={unionFreeNow ? '0원' : won(UNION_MEMBER_PRICE)}
+                    value={unionFreeNow ? '0원' : won(unionFee)}
                   />
                   {/* 무료 건에는 할증도 안 받으므로 줄 자체를 안 그린다 — 0원 옆에
                       할증이 적혀 있으면 결국 돈을 내야 하는 걸로 읽힌다. */}
@@ -707,15 +806,33 @@ export default function DealerInspectionPage() {
                       }
                     />
                   )}
+                  {!unionFreeNow && (
+                    <Row
+                      label={offReason ? `주말·야간·공휴일 (${offReason})` : '주말·야간·공휴일'}
+                      value={!date ? '날짜 선택 후 계산' : offFee ? won(offFee) : '0원'}
+                    />
+                  )}
                   <p className="text-[11px] text-slate-400 leading-relaxed">
                     {unionFreeNow
                       ? '입금하실 금액이 없습니다. 임원 확인 후 배정됩니다.'
-                      : '검차비는 차급과 관계없이 같고, 거리 할증만 따로 붙습니다. 부가세는 포함된 금액입니다.'}
+                      : '검차비는 차급과 관계없이 같고, 거리·시간 할증만 따로 붙습니다. 부가세는 포함된 금액입니다.'}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-1.5 text-sm">
-                  <Row label={`검차비 (${CAR_PRICING[carOrigin].label})`} value={won(base)} />
+                  <Row
+                    label={`검차비 (${CAR_PRICING[carOrigin].label})`}
+                    value={
+                      promoOn ? (
+                        <span className="inline-flex items-baseline gap-1.5">
+                          <span className="text-slate-400 line-through font-medium">{won(listBase)}</span>
+                          <span>{won(base)}</span>
+                        </span>
+                      ) : (
+                        won(base)
+                      )
+                    }
+                  />
                   <Row
                     label="거리 할증"
                     value={
@@ -726,14 +843,30 @@ export default function DealerInspectionPage() {
                     }
                   />
                   <Row label="부가세 (10%)" value={won(vat)} />
+                  <Row
+                    label={offReason ? `주말·야간·공휴일 (${offReason})` : '주말·야간·공휴일'}
+                    value={!date ? '날짜 선택 후 계산' : offFee ? won(offFee) : '0원'}
+                  />
                 </div>
               )}
               <div className="border-t border-slate-200 mt-3 pt-3 flex items-center justify-between">
                 <span className="text-sm font-black text-slate-700">
                   {total === 0 ? '입금 없이 접수' : '총 입금액'}
                 </span>
-                <span className="text-xl font-black text-violet-600">{won(total)}</span>
+                <span className="text-right">
+                  {promoOn && total > 0 && listTotal > total && (
+                    <span className="block text-[12px] font-bold text-slate-400 line-through leading-none mb-1">
+                      {won(listTotal)}
+                    </span>
+                  )}
+                  <span className="text-xl font-black text-violet-600">{won(total)}</span>
+                </span>
               </div>
+              {promoOn && total > 0 && listTotal > total && (
+                <p className="text-[11px] font-bold text-violet-600 mt-2">
+                  {PROMO_LABEL} 적용 — {won(listTotal - total)} 할인
+                </p>
+              )}
               {estimate?.km == null && form.address && !estimating && (
                 <p className="text-[11px] text-amber-600 mt-2 leading-relaxed">
                   지금은 가까운 활성 평가사를 찾지 못해 할증 없이 계산했습니다.
@@ -815,7 +948,7 @@ function Field({
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between">
       <span className="text-slate-500">{label}</span>

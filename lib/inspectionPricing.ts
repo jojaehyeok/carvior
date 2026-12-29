@@ -61,7 +61,11 @@ export const EV_SURCHARGE = 0;
 
 export const CAR_CLASSES: CarClass[] = CLASS_LABELS;
 
+// ── 정상가 ─────────────────────────────────────────────────────────────
 // 국산은 대형까지만 받는다(스포츠카·슈퍼카 구분이 없다).
+//
+// ⚠ 이 표는 프로모션 중에도 **그대로 둔다**. 한 번 내린 값을 정가로 덮어 버리면
+// 프로모션이 끝났을 때 돌아갈 자리가 없다. 내려 받는 건 쉬워도 올리는 건 어렵다.
 const PRICE: Record<CarOrigin, Record<string, number>> = {
   DOMESTIC: {
     light: 100_000,
@@ -81,6 +85,55 @@ const PRICE: Record<CarOrigin, Record<string, number>> = {
   },
 };
 
+// ── 한시 프로모션가 ────────────────────────────────────────────────────
+/*
+  물량 확보 프로모션 (2026-12-29 ~ ).
+
+  매칭률이 받쳐 주지 않아 **딜러·조합임원·일반 고객 세 경로를 같은 금액으로** 내린다.
+  국산 77,000 / 수입 99,000 에서 차급이 오를 때마다 10,000 씩만 더한다
+  (정상가는 대형에서 20,000 뛰는데, 프로모션에선 그 계단도 10,000 으로 눕힌다).
+
+  ⚠ 끝내는 법: PROMO_UNTIL 을 지난 날짜로 바꾸거나 null 로 두면 전부 정상가로 돌아간다.
+  금액을 지우지 말 것 — 다음에 또 쓴다.
+
+  ⚠ 스포츠카·슈퍼카는 프로모션에서 뺐다. 300,000/500,000 을 받던 자리라 77,000 축에
+  올리면 한 건 갈 때마다 손해가 난다. 프로모션표에 없는 차급은 정상가로 간다.
+*/
+export const PROMO_UNTIL: string | null = '2027-01-31';
+export const PROMO_LABEL = '물량 확보 프로모션';
+
+const PROMO_PRICE: Record<CarOrigin, Record<string, number>> = {
+  DOMESTIC: {
+    light: 77_000,
+    small: 87_000,
+    mid: 97_000,
+    semilarge: 107_000,
+    large: 117_000,
+  },
+  IMPORTED: {
+    light: 99_000,
+    small: 109_000,
+    mid: 119_000,
+    semilarge: 129_000,
+    large: 139_000,
+  },
+};
+
+/**
+ * 프로모션이 아직 살아 있는지.
+ *
+ * 날짜 단위라 서버와 브라우저가 같은 답을 낸다(한국시간 그날 끝까지).
+ */
+export function promoActive(now: Date = new Date()): boolean {
+  if (!PROMO_UNTIL) return false;
+  return now.getTime() <= new Date(`${PROMO_UNTIL}T23:59:59+09:00`).getTime();
+}
+
+/** 정상가 — 프로모션 중 취소선으로 같이 보여 준다. */
+export function listPriceFor(origin: CarOrigin, classKey: string): number | null {
+  return PRICE[origin][classKey] ?? null;
+}
+
 /*
   안내 문구에 쓰는 최저가 — 표에서 끌어온다.
 
@@ -89,16 +142,112 @@ const PRICE: Record<CarOrigin, Record<string, number>> = {
   표를 고치면 안내도 같이 따라오게 여기서 계산한다 — 다시는 손으로 적지 말 것.
 */
 export const LOWEST_PRICE = Math.min(
-  ...Object.values(PRICE).flatMap((tier) => Object.values(tier)),
+  ...Object.values(promoActive() ? PROMO_PRICE : PRICE).flatMap((tier) => Object.values(tier)),
 );
+
+/**
+ * 국산/수입 각각의 "~원부터" — 안내 문구용.
+ *
+ * 홈·가이드·FAQ 세 군데가 각자 숫자를 적고 있다가 표와 어긋났다. 여기서 끌어 쓴다.
+ */
+export function lowestFor(origin: CarOrigin): number {
+  const tier = promoActive() ? (PROMO_PRICE[origin] ?? PRICE[origin]) : PRICE[origin];
+  return Math.min(...Object.values(tier));
+}
+
+/** 수입 최고가 — "국산 N원 ~ 수입 M원" 안내에 쓴다(프로모션에서 빠진 슈퍼카 포함). */
+export const HIGHEST_PRICE = Math.max(...Object.values(PRICE.IMPORTED));
 
 /*
   조합임원 특가 — 차종·차급을 가리지 않는 정액이다.
 
-  일반 표의 최저가(국산 경차 100,000원)보다도 낮게 잡은 값이라, 어떤 차를 가져와도
-  이 값이 더 싸다. 수입 대형(180,000원)이면 81,000원이 빠진다.
+  정상가의 최저가(국산 경차 100,000원)보다 낮게 잡은 값이라, 어떤 차를 가져와도
+  이 값이 더 쌌다. 수입 대형(180,000원)이면 81,000원이 빠진다.
+
+  ⚠ 프로모션 중에는 이 값이 더 이상 "특가"가 아니다 — 일반 프로모션가가 77,000 부터라
+  조합임원만 99,000 을 내면 오히려 손해다. 그래서 unionPriceFor() 로 둘 중 싼 쪽을 준다.
 */
 export const UNION_MEMBER_PRICE = 99_000;
+
+/**
+ * 조합임원이 실제로 내는 금액 — 특가와 그날의 일반가 중 **싼 쪽**.
+ *
+ * 세 경로를 같은 금액으로 맞추라는 결정(2026-12-29)에 따른 것이다. 조합임원 특가를
+ * 그냥 두면 프로모션 기간에 조합임원이 일반 고객보다 비싸게 내는 역전이 생긴다.
+ */
+export function unionPriceFor(origin: CarOrigin, classKey: string): number {
+  const normal = priceFor(origin, classKey);
+  if (normal == null) return UNION_MEMBER_PRICE;
+  return Math.min(UNION_MEMBER_PRICE, normal);
+}
+
+// ── 주말·야간·공휴일 할증 ──────────────────────────────────────────────
+/*
+  배정이 가장 안 되는 시간대에 붙이는 할증(2026-12-29 유저 지시).
+
+  평일 낮에는 평가사가 움직이지만 토·일, 공휴일, 해 떨어진 뒤는 사람이 안 잡힌다.
+  값을 그대로 두면 "배정 가능"을 약속해 놓고 못 보내는 건이 쌓인다 — 할증은
+  고객에게 더 받으려는 게 아니라 그 시간에 나올 평가사를 만들기 위한 것이다.
+
+  ⚠ VAT 포함 정액이다. 거리 할증(+20,000/+40,000)과 같은 자리에서 더하고,
+  공급가에 섞지 않는다 — 안내문에 적힌 숫자가 그대로 청구되어야 한다.
+*/
+export const OFFHOUR_SURCHARGE = 20_000;
+
+/** 이 시각부터 야간으로 본다(24시간제 '시'). */
+export const NIGHT_FROM_HOUR = 18;
+
+/*
+  공휴일 — 양력으로 고정된 날만 적는다.
+
+  ⚠ 설·추석·부처님오신날은 음력이라 해마다 양력 날짜가 바뀐다. 추측해서 적으면
+  그날 할증이 안 붙거나 평일에 붙는다. **확정된 날짜를 받아서 여기 추가할 것.**
+  비어 있는 동안 그 연휴는 '주말이면 주말 할증만' 붙는다.
+*/
+export const FIXED_HOLIDAYS_MMDD = [
+  '01-01', // 신정
+  '03-01', // 삼일절
+  '05-05', // 어린이날
+  '06-06', // 현충일
+  '08-15', // 광복절
+  '10-03', // 개천절
+  '10-09', // 한글날
+  '12-25', // 성탄절
+];
+
+/** 음력 공휴일 — 확정된 날짜만 'YYYY-MM-DD' 로 넣는다. */
+export const LUNAR_HOLIDAYS: string[] = [];
+
+export type OffHourReason = '공휴일' | '주말' | '야간';
+
+/**
+ * 할증이 붙는 날·시간인지, 붙는다면 왜인지.
+ *
+ * @param date 'YYYY-MM-DD'
+ * @param time 'HH:MM' (비어 있으면 시간은 보지 않는다)
+ */
+export function offHourReason(date: string, time?: string): OffHourReason | null {
+  if (date) {
+    const mmdd = date.slice(5);
+    if (FIXED_HOLIDAYS_MMDD.includes(mmdd) || LUNAR_HOLIDAYS.includes(date)) return '공휴일';
+    // 'YYYY-MM-DD'를 그대로 new Date 에 넣으면 UTC 로 읽혀 하루 밀린다.
+    const [y, m, d] = date.split('-').map(Number);
+    if (y && m && d) {
+      const day = new Date(y, m - 1, d).getDay();
+      if (day === 0 || day === 6) return '주말';
+    }
+  }
+  if (time) {
+    const hour = Number(time.slice(0, 2));
+    if (Number.isFinite(hour) && hour >= NIGHT_FROM_HOUR) return '야간';
+  }
+  return null;
+}
+
+/** 주말·야간·공휴일 할증액. 겹쳐도 한 번만 받는다. */
+export function offHourSurcharge(date: string, time?: string): number {
+  return offHourReason(date, time) ? OFFHOUR_SURCHARGE : 0;
+}
 
 /*
   무료 검차 자리 — **상사별 1건, 전체 5개 상사**.
@@ -123,8 +272,23 @@ export function classesFor(origin: CarOrigin): CarClass[] {
     .map(c => ({ ...c, hint: HINTS[origin][c.key] }));
 }
 
+/**
+ * 실제로 받는 금액.
+ *
+ * 프로모션이 살아 있으면 프로모션가, 아니면 정상가. 프로모션표에 없는 차급
+ * (스포츠카·슈퍼카)은 프로모션 중에도 정상가 그대로다.
+ */
 export function priceFor(origin: CarOrigin, classKey: string): number | null {
+  if (promoActive()) {
+    const promo = PROMO_PRICE[origin]?.[classKey];
+    if (promo != null) return promo;
+  }
   return PRICE[origin][classKey] ?? null;
+}
+
+/** 프로모션으로 깎이는 차급인지 — 취소선을 그릴지 판단한다. */
+export function isPromoPrice(origin: CarOrigin, classKey: string): boolean {
+  return promoActive() && PROMO_PRICE[origin]?.[classKey] != null;
 }
 
 // 검차 종류 — 서버의 requestType과 같은 값이라 바꾸면 안 된다.

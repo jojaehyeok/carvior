@@ -15,7 +15,7 @@
 // 접수는 source='CARVIOR_INSPECTION' + requestType으로 들어간다. requestType이
 // 리포트를 누가 받는지를 가르므로(백엔드 bookings.requestType) 반드시 같이 보낸다.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
@@ -25,7 +25,9 @@ import { getCurrentAddress } from '@/lib/currentLocation';
 import EvaluatorsNearby, { useCoverage } from '@/components/EvaluatorsNearby';
 import PrivacyModal from '@/components/PrivacyModal';
 import {
-  CarOrigin, EV_SURCHARGE, INSPECTION_TYPES, InspectionType, UNION_MEMBER_PRICE, classesFor, priceFor,
+  CarOrigin, EV_SURCHARGE, INSPECTION_TYPES, InspectionType, PROMO_LABEL, UNION_MEMBER_PRICE,
+  NIGHT_FROM_HOUR, OFFHOUR_SURCHARGE, classesFor, isPromoPrice, listPriceFor, offHourReason,
+  priceFor, unionPriceFor,
 } from '@/lib/inspectionPricing';
 
 const API = 'https://carvior.kr/api/v1';
@@ -119,6 +121,32 @@ function InspectionInner() {
   // 서버에서 그리면 캐시된 어제 날짜가 남아 화면 전체가 다시 그려진다(useVisitDates 주석).
   const dates = useVisitDates(14);
 
+  /*
+    거리 할증 — 고객 접수에도 붙인다(2026-12-29 유저 지시).
+
+    전에는 "차급으로 이미 갈리는데 할증까지 붙이면 최종 금액이 언제 확정되는지
+    알 수 없다"는 이유로 안 받았다. 그 사이 기름값이 올랐고, 먼 매물은 평가사가
+    실제로 그 거리를 간다 — 할증 없이 받으면 멀수록 손해 나는 구조라 배정이 안 된다.
+
+    딜러 출장검차와 **같은 기준·같은 API**다(50km↑ +20,000 / 100km↑ +40,000).
+    주소를 고르는 즉시 계산해서 보여 준다 — 접수하고 나서 알면 그게 분쟁이 된다.
+  */
+  const [estimate, setEstimate] = useState<{ km: number | null; roundTripKm: number | null; surcharge: number } | null>(null);
+  const [estimating, setEstimating] = useState(false);
+
+  const loadEstimate = useCallback(async (address: string) => {
+    if (!address.trim()) { setEstimate(null); return; }
+    setEstimating(true);
+    try {
+      const res = await fetch(`${API}/external/request/distance-estimate?address=${encodeURIComponent(address)}`);
+      setEstimate(res.ok ? await res.json() : null);
+    } catch {
+      setEstimate(null);
+    } finally {
+      setEstimating(false);
+    }
+  }, []);
+
   const openPostcode = () => {
     const daum = (window as any).daum;
     if (!daum?.Postcode) {
@@ -133,6 +161,7 @@ function InspectionInner() {
           if (extra) full += ` (${extra})`;
         }
         setForm(prev => ({ ...prev, address: full }));
+        void loadEstimate(full);
       },
     }).open();
   };
@@ -151,11 +180,32 @@ function InspectionInner() {
   const basePrice = carClass ? priceFor(origin, carClass) : null;
   // EV_SURCHARGE가 0인 동안은 전기차를 골라도 금액이 그대로다(의도된 동작).
   const listPrice = basePrice == null ? null : basePrice + (isEv ? EV_SURCHARGE : 0);
-  /* 실제 청구액 — 조합임원이면 차급을 보지 않고 정액이다. */
-  const amount = listPrice == null
+  /*
+    프로모션 정가 — 한시 적용가를 받는 동안 "원래 얼마였는지"를 취소선으로 같이 보여 준다.
+    내려 받는 건 쉬워도 내린 자리에서 올리는 건 어려워서, 정가를 계속 눈에 둔다.
+  */
+  const promoOn = carClass ? isPromoPrice(origin, carClass) : false;
+  const strikePrice = carClass && promoOn
+    ? (listPriceFor(origin, carClass) ?? 0) + (isEv ? EV_SURCHARGE : 0)
+    : null;
+  /*
+    실제 청구액 — 조합임원은 특가와 그날 일반가 중 **싼 쪽**이다(2026-12-29).
+    프로모션가가 77,000부터라 특가 99,000을 그대로 두면 조합임원이 더 비싸게 내게 된다.
+  */
+  const inspectionFee = listPrice == null
     ? null
-    : unionMember ? UNION_MEMBER_PRICE
+    : unionMember ? Math.min(unionPriceFor(origin, carClass!), listPrice)
     : listPrice;
+
+  /*
+    거리 할증은 조합임원도 그대로 낸다(딜러 출장검차와 같은 규칙, 2026-12-15 결정).
+    특가는 검차비 얘기지 거리 얘기가 아니다 — 할증까지 깎으면 멀수록 손해가 난다.
+  */
+  const surcharge = estimate?.surcharge ?? 0;
+  // 주말·야간·공휴일 — 평가사가 가장 안 잡히는 시간대다. 겹쳐도 한 번만 받는다.
+  const offReason = offHourReason(date, time);
+  const offFee = offReason ? OFFHOUR_SURCHARGE : 0;
+  const amount = inspectionFee == null ? null : inspectionFee + surcharge + offFee;
   const typeInfo = INSPECTION_TYPES.find(t => t.key === type)!;
 
   // 배정이 안 되는 지역/날짜라고 접수를 막아버리면 손님은 그 자리에서 나간다.
@@ -206,7 +256,9 @@ function InspectionInner() {
           additionalMemo: [
             unconfirmed ? `[일정 미확정] ${unconfirmedReason} — 담당자 일정 조율 필요` : null,
             `[검차 종류] ${typeInfo.label}`,
-            unionMember ? '[조합임원] 특가 99,000원 — 확인 필요' : null,
+            estimate?.roundTripKm != null && surcharge > 0 ? `[출장비] 왕복 약 ${estimate.roundTripKm}km · 할증 ${won(surcharge)}` : null,
+            offReason ? `[시간 할증] ${offReason} · ${won(offFee)}` : null,
+            unionMember ? `[조합임원] 특가 ${won(inspectionFee ?? 0)} — 확인 필요` : null,
             `[차급] ${origin === 'DOMESTIC' ? '국산' : '수입'} · ${classesFor(origin).find(c => c.key === carClass)?.label}`,
             // 평가사가 현장에 뭘 들고 갈지 달라진다 — 메모 맨 앞쪽에 보이게 둔다.
             isEv ? '[전기차] 전기차 점검 준비 필요' : null,
@@ -386,8 +438,15 @@ function InspectionInner() {
                     <span className={`block text-sm font-black ${on ? 'text-violet-700' : 'text-slate-800'}`}>{c.label}</span>
                     {c.hint && <span className="block text-[11px] text-slate-400 mt-0.5">{c.hint}</span>}
                   </span>
-                  <span className={`text-sm font-black shrink-0 ${on ? 'text-violet-700' : 'text-slate-600'}`}>
-                    {won(price)}
+                  <span className="text-right shrink-0">
+                    {isPromoPrice(origin, c.key) && (
+                      <span className="block text-[11px] font-bold text-slate-400 line-through leading-none mb-0.5">
+                        {won(listPriceFor(origin, c.key)!)}
+                      </span>
+                    )}
+                    <span className={`text-sm font-black ${on ? 'text-violet-700' : 'text-slate-600'}`}>
+                      {won(price)}
+                    </span>
                   </span>
                 </button>
               );
@@ -602,14 +661,63 @@ function InspectionInner() {
                 : amount === 0 ? '무료'
                 : (
                   <>
-                    {unionMember && listPrice != null && listPrice > amount && (
-                      <span className="text-sm font-bold text-slate-400 line-through mr-2">{won(listPrice)}</span>
+                    {strikePrice != null && strikePrice > (inspectionFee ?? 0) && (
+                      <span className="text-sm font-bold text-slate-400 line-through mr-2">
+                        {won(strikePrice + surcharge)}
+                      </span>
                     )}
                     {won(amount)}
                   </>
                 )}
             </span>
           </div>
+
+          {/*
+            값이 어떻게 나왔는지 갈라서 보여 준다 — 총액만 띄우면 "77,000원이라더니"가 된다.
+            거리 할증은 주소를 고른 뒤에 붙으므로, 고르기 전에도 줄 자체는 보여서
+            "나중에 뭔가 더 붙는다"를 미리 알 수 있게 한다.
+          */}
+          {inspectionFee != null && amount !== 0 && (
+            <div className="mb-3 space-y-1 rounded-xl bg-white border border-slate-200 px-4 py-3 text-[13px]">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">검차비</span>
+                <span className="font-bold text-slate-800">
+                  {promoOn && strikePrice != null && (
+                    <span className="text-slate-400 line-through font-medium mr-1.5">{won(strikePrice)}</span>
+                  )}
+                  {won(inspectionFee)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">거리 할증</span>
+                <span className="font-bold text-slate-800">
+                  {estimating ? '계산 중…'
+                    : estimate?.roundTripKm != null ? `${won(surcharge)} (왕복 약 ${estimate.roundTripKm}km)`
+                    : form.address ? '0원'
+                    : '주소 입력 후 계산'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">
+                  주말·야간·공휴일
+                  {offReason && <span className="text-amber-600 font-bold ml-1">({offReason})</span>}
+                </span>
+                <span className="font-bold text-slate-800">
+                  {!date ? '날짜 선택 후 계산' : offFee ? won(offFee) : '0원'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-relaxed pt-1">
+                평가사가 차 있는 곳까지 실제로 이동합니다. 50km 이상 +20,000원 · 100km 이상 +40,000원
+                (왕복 직선거리 기준). 토·일과 공휴일, {NIGHT_FROM_HOUR}시 이후 방문은 +{OFFHOUR_SURCHARGE.toLocaleString()}원이
+                붙습니다(겹쳐도 한 번만). 부가세가 포함된 금액입니다.
+              </p>
+              {promoOn && (
+                <p className="text-[11px] font-bold text-violet-600">
+                  {PROMO_LABEL} 적용 중 — 검차비 {won((strikePrice ?? 0) - inspectionFee)} 할인
+                </p>
+              )}
+            </div>
+          )}
 
           {/* 조합임원 — 차급 무관 특가. 선착순 무료는 딜러 출장검차에만 있다. */}
           <label className="flex items-start gap-2.5 mb-3 rounded-xl border-2 border-amber-200 bg-amber-50 px-4 py-3 cursor-pointer">
@@ -622,7 +730,9 @@ function InspectionInner() {
             <span className="min-w-0">
               <span className="block text-sm font-black text-amber-900">조합임원입니다</span>
               <span className="block text-[11px] text-amber-700 mt-0.5 leading-relaxed">
-                차급과 관계없이 {won(UNION_MEMBER_PRICE)} 특가로 이용하실 수 있어요.
+                {promoOn
+                  ? `지금은 ${PROMO_LABEL}로 모든 분이 같은 금액을 내십니다 — 조합임원 특가(${won(UNION_MEMBER_PRICE)})보다 쌀 때는 싼 쪽으로 받습니다.`
+                  : `차급과 관계없이 ${won(UNION_MEMBER_PRICE)} 특가로 이용하실 수 있어요.`}
                 <br />접수 후 조합임원 여부를 확인드립니다.
               </span>
             </span>
@@ -676,7 +786,7 @@ function InspectionInner() {
         </section>
 
         <p className="text-[11px] text-slate-400 leading-relaxed text-center">
-          평가사 일정에 따라 희망 시간이 조정될 수 있습니다. 주말·야간 할증은 없습니다.
+          평가사 일정에 따라 희망 시간이 조정될 수 있습니다. 토·일과 공휴일, 18시 이후 방문은 +20,000원이 붙습니다.
         </p>
       </div>
 

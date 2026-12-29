@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { lowestFor } from '@/lib/inspectionPricing';
 
 // 이용가이드 — "카비어는 뭘 해주는 곳인가"를 한 장으로 설명한다.
 //
@@ -161,7 +162,10 @@ export default function GuidePage() {
             <div className="border-t border-slate-100 mt-6 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
               {/* 요금은 차급별 변동가격이다 — lib/inspectionPricing의 PRICE가 원본이고
                 여기는 "부터" 하한만 적는다. 정찰가를 적으면 또 구요금이 남는다. */}
-            <p className="text-sm text-slate-500">국산 10만원부터 · 수입 12만원부터 · 출장비 없음</p>
+            <p className="text-sm text-slate-500">
+              국산 {(lowestFor('DOMESTIC') / 10000).toLocaleString()}만원부터 · 수입 {(lowestFor('IMPORTED') / 10000).toLocaleString()}만원부터
+              <span className="text-slate-400"> · 거리·시간 할증 별도</span>
+            </p>
               <Link
                 href="/inspection"
                 className="shrink-0 bg-violet-600 hover:bg-violet-700 text-white font-black px-6 py-3 rounded-xl text-sm transition-colors"

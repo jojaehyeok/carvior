@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { isApprovedDealer } from '@/lib/dealerAccess';
+import { LOWEST_PRICE, PROMO_LABEL, UNION_MEMBER_PRICE, promoActive } from '@/lib/inspectionPricing';
 
 const FEATURES = [
   { icon: '📋', label: '100+ 항목 점검' },
@@ -82,17 +83,31 @@ export default function InspectionPromoPopup() {
               박아 뒀다가 lib/inspectionPricing.ts 의 표가 바뀐 뒤에도 그대로 남아,
               고객이 99,000원을 보고 들어와 신청 화면에서 100,000원을 보는 상태였다.
           */}
+          {/*
+            ⚠ 프로모션 중에는 "조합임원 특가 99,000원"을 띄우지 않는다.
+            물량 확보 프로모션으로 일반가가 77,000원부터라 특가가 오히려 비싸다 —
+            그대로 두면 혜택이라고 적힌 자리가 손해를 가리키게 된다.
+          */}
           <div className="rounded-xl border-2 border-violet-200 bg-gradient-to-b from-violet-50 to-white px-3 py-3 mb-3">
             <p className="text-center text-[11px] font-black text-violet-600 mb-2">선착순 마감 후 검차비</p>
 
             <div className="rounded-lg bg-white border border-violet-200 px-3 py-2.5 text-center mb-2">
-              <span className="inline-block text-[10px] font-black text-white bg-violet-600 px-2 py-0.5 rounded-full mb-1">조합임원 특가</span>
-              <p className="text-2xl font-black text-gray-900 leading-none">99,000<span className="text-xs font-bold">원</span></p>
-              <p className="text-[10px] font-bold text-violet-600 mt-1">수입차도 동일 · VAT 포함</p>
+              <span className="inline-block text-[10px] font-black text-white bg-violet-600 px-2 py-0.5 rounded-full mb-1">
+                {promoActive() ? PROMO_LABEL : '조합임원 특가'}
+              </span>
+              <p className="text-2xl font-black text-gray-900 leading-none">
+                {promoActive() ? LOWEST_PRICE.toLocaleString() : UNION_MEMBER_PRICE.toLocaleString()}
+                <span className="text-xs font-bold">원{promoActive() ? '부터' : ''}</span>
+              </p>
+              <p className="text-[10px] font-bold text-violet-600 mt-1">
+                {promoActive() ? '딜러 · 조합임원 · 일반 고객 동일 · VAT 포함' : '수입차도 동일 · VAT 포함'}
+              </p>
             </div>
 
             <p className="text-center text-[10px] text-gray-400 leading-relaxed">
-              일반 요금은 차급·수입 여부에 따라 다릅니다 · 신청 화면에서 확인
+              {promoActive()
+                ? '차급이 오를 때마다 10,000원씩 · 거리·시간 할증 별도 · 신청 화면에서 확인'
+                : '일반 요금은 차급·수입 여부에 따라 다릅니다 · 신청 화면에서 확인'}
             </p>
           </div>
 

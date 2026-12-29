@@ -11,6 +11,7 @@ import { AutoScrollRail } from '@/components/AutoScrollRail';
 import NoticeAndFaq from '@/components/home/NoticeAndFaq';
 // import SideRail from '@/components/SideRail';
 import { brandLogoSlug } from '@/lib/carBrand';
+import { HIGHEST_PRICE, lowestFor } from '@/lib/inspectionPricing';
 import { useSession } from 'next-auth/react';
 import { isApprovedDealer } from '@/lib/dealerAccess';
 
@@ -196,7 +197,7 @@ export default function HomePage() {
                 badgeClass="bg-violet-100 text-violet-700"
                 title="비대면 검차"
                 desc="고객님은 안 가셔도 됩니다. 평가사가 차 있는 곳으로 가서 확인하고 리포트를 보내드립니다."
-                points={['타지역 매물·시간이 없을 때', '현장 사진 30장 이상 + 리포트', '국산 10만원 ~ 수입 50만원 (차급별)']}
+                points={['타지역 매물·시간이 없을 때', '현장 사진 30장 이상 + 리포트', `국산 ${(lowestFor('DOMESTIC') / 10000).toLocaleString()}만원 ~ 수입 ${(HIGHEST_PRICE / 10000).toLocaleString()}만원 (차급별)`]}
                 cta="비대면 검차 신청"
                 highlight
               />
@@ -207,7 +208,7 @@ export default function HomePage() {
                 badgeClass="bg-slate-900 text-white"
                 title="동행 검차"
                 desc="계약 자리에 평가사가 같이 갑니다. 차를 보면서 바로 설명을 듣고 판단하실 수 있습니다."
-                points={['계약 직전·흥정이 필요할 때', '현장에서 바로 설명', '국산 10만원 ~ 수입 50만원 (차급별)']}
+                points={['계약 직전·흥정이 필요할 때', '현장에서 바로 설명', `국산 ${(lowestFor('DOMESTIC') / 10000).toLocaleString()}만원 ~ 수입 ${(HIGHEST_PRICE / 10000).toLocaleString()}만원 (차급별)`]}
                 cta="동행 검차 신청"
                 highlight
               />

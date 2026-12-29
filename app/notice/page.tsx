@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import {
+  NIGHT_FROM_HOUR, OFFHOUR_SURCHARGE, PROMO_LABEL, PROMO_UNTIL, UNION_MEMBER_PRICE, lowestFor, promoActive,
+} from '@/lib/inspectionPricing';
 
 // 공지사항 — 지금은 법인전환 안내 한 건뿐이지만, 앞으로 늘어날 걸 보고 목록 구조로 둔다.
 // 새 공지는 아래 NOTICES 맨 앞에 추가하면 된다(본문은 JSX라 표·링크도 그대로 쓸 수 있음).
@@ -22,6 +25,65 @@ export default function NoticePage() {
       <div className="max-w-3xl mx-auto">
         <p className="text-sm font-bold text-blue-600 mb-2">NOTICE</p>
         <h1 className="text-3xl font-black text-gray-900 mb-10">공지사항</h1>
+
+        {/*
+          물량 확보 프로모션 (2026-12-29).
+
+          ⚠ 금액을 손으로 적지 않는다 — lib/inspectionPricing 에서 끌어온다.
+             전에 공지에 박아 둔 숫자가 표와 어긋난 채로 한참 남아 있었다.
+          ⚠ 종료일도 상수(PROMO_UNTIL)에서 가져온다. 날짜를 손으로 적으면
+             프로모션이 끝난 뒤에도 공지가 그대로 살아 있게 된다.
+        */}
+        {promoActive() && (
+          <article className="bg-white rounded-2xl border-2 border-violet-200 shadow-sm overflow-hidden mb-8">
+            <header className="px-7 py-6 border-b border-violet-100 bg-violet-50/60">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-[11px] font-black text-violet-800 bg-white border border-violet-200 px-2.5 py-1 rounded-full">
+                  한시 적용가
+                </span>
+                <time className="text-xs text-gray-400" dateTime="2026-12-29">2026. 12. 29.</time>
+              </div>
+              <h2 className="text-2xl font-black text-gray-900">
+                검차비 <span className="text-violet-600">{PROMO_LABEL}</span>
+              </h2>
+            </header>
+
+            <div className="px-7 py-6 space-y-4 text-sm text-gray-600 leading-relaxed">
+              <p>
+                <strong className="font-bold text-gray-900">{PROMO_UNTIL}까지</strong> 검차비를 내려 받습니다.
+                딜러 · 조합임원 · 일반 고객 <strong className="font-bold text-gray-900">모두 같은 금액</strong>입니다.
+              </p>
+
+              <div className="rounded-xl border border-gray-200 overflow-hidden">
+                <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                  <span className="font-bold text-gray-700">국산차</span>
+                  <span className="font-black text-violet-600">
+                    {lowestFor('DOMESTIC').toLocaleString()}원부터
+                  </span>
+                </div>
+                <div className="px-4 py-3 flex items-center justify-between">
+                  <span className="font-bold text-gray-700">수입차</span>
+                  <span className="font-black text-violet-600">
+                    {lowestFor('IMPORTED').toLocaleString()}원부터
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs text-gray-400">
+                차급이 한 단계 오를 때마다 10,000원씩 더해집니다. 스포츠카·슈퍼카는 점검 범위가 달라
+                프로모션에서 제외되며 기존 요금으로 안내드립니다.
+              </p>
+
+              {/* 할증을 공지에 같이 적는다. 신청 화면에서만 알려 주면 "공지엔 77,000원이라더니"가 된다. */}
+              <p className="text-xs text-gray-400">
+                <strong className="font-bold text-gray-500">거리·시간 할증은 그대로 붙습니다</strong> —
+                평가사 기준 왕복 직선거리 50km 이상 +20,000원 / 100km 이상 +40,000원,
+                토·일과 공휴일 및 {NIGHT_FROM_HOUR}시 이후 방문 +{OFFHOUR_SURCHARGE.toLocaleString()}원(겹쳐도 한 번).
+                평가사가 그 거리를 실제로 이동하고 그 시간에 실제로 나가기 때문입니다.
+              </p>
+            </div>
+          </article>
+        )}
 
         {/*
           조합임원 검차 혜택 (2026-12-16).
@@ -56,7 +118,7 @@ export default function NoticePage() {
             <p>
               조합임원께 카비어 출장검차를 <strong className="font-bold text-gray-900">상사당 1건 무료</strong>로
               제공해 드립니다 (선착순 5개 상사). 자리가 마감된 뒤에도 조합임원께는
-              <strong className="font-bold text-amber-600"> 차급과 관계없이 99,000원</strong>의 특가로 이용하실 수 있습니다.
+              <strong className="font-bold text-amber-600"> 차급과 관계없이 {UNION_MEMBER_PRICE.toLocaleString()}원</strong>의 특가로 이용하실 수 있습니다.{promoActive() && " 다만 지금은 물량 확보 프로모션이 더 싸서, 조합임원께도 둘 중 싼 쪽으로 받습니다."}
             </p>
             <div className="rounded-xl border border-gray-200 overflow-hidden">
               <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
@@ -65,7 +127,7 @@ export default function NoticePage() {
               </div>
               <div className="px-4 py-3 flex items-center justify-between">
                 <span className="font-bold text-gray-700">이후 조합임원</span>
-                <span className="font-black text-gray-900">99,000원 (차급 무관)</span>
+                <span className="font-black text-gray-900">{UNION_MEMBER_PRICE.toLocaleString()}원 (차급 무관)</span>
               </div>
             </div>
             <p className="text-xs text-gray-400">
