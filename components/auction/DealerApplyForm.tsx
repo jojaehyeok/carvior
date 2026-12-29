@@ -7,7 +7,7 @@
  * 따로 테이블을 파면 운영자가 볼 곳이 두 군데가 된다.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 const API = process.env.NEXT_PUBLIC_API_ENDPOINT ?? 'https://carvior.kr/api/v1';
 
@@ -16,8 +16,39 @@ const DEALS = ['내수 판매', '수출', '폐차'];
 
 export default function DealerApplyForm() {
   const [form, setForm] = useState({
-    company: '', name: '', contact: '', bizType: '', bizNo: '', memo: '',
+    company: '', name: '', contact: '', bizType: '', bizNo: '', licenseNo: '', memo: '',
   });
+
+  // 종사원증 — 승인 심사에 쓴다(2026-12-29 유저 지시).
+  // 사업자번호만으로는 상사는 확인돼도 "이 사람이 그 상사 사람인지"가 안 걸러진다.
+  // 업로드 창구는 검차 사진과 같은 걸 쓴다 — 새 엔드포인트를 파면 Apache 화이트리스트에 또 걸린다.
+  const [licenseUrl, setLicenseUrl] = useState('');
+  const [licenseName, setLicenseName] = useState('');
+  const [licenseBusy, setLicenseBusy] = useState(false);
+  const licenseRef = useRef<HTMLInputElement>(null);
+
+  const uploadLicense = async (file: File) => {
+    setLicenseBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('carNumber', 'DEALER-LICENSE');
+      fd.append('category', 'license');
+      fd.append('requestId', `dealer-${Date.now()}`);
+      const res = await fetch(`${API}/external/inspection/upload`, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.url) {
+        setLicenseUrl(data.url);
+        setLicenseName(file.name);
+      } else {
+        alert('사진 올리기에 실패했습니다. 다시 시도해 주세요.');
+      }
+    } catch {
+      alert('사진 올리기에 실패했습니다. 다시 시도해 주세요.');
+    } finally {
+      setLicenseBusy(false);
+    }
+  };
   const [deals, setDeals] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -43,6 +74,14 @@ export default function DealerApplyForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
+          // 백엔드가 모르는 필드를 걸러내도 메모에는 남는다 — 심사하는 쪽이 못 보면 받은 의미가 없다.
+          memo: [
+            form.memo,
+            form.licenseNo && `[종사원증번호] ${form.licenseNo}`,
+            licenseUrl && `[종사원증사진] ${licenseUrl}`,
+          ].filter(Boolean).join('\n'),
+          licenseNo: form.licenseNo,
+          licenseUrl,
           deals: deals.join(', '),
           source: 'DEALER_RECRUIT',
           carOwner: `${form.company} ${form.name}`,
@@ -147,6 +186,60 @@ export default function DealerApplyForm() {
             placeholder="000-00-00000 (선택, 승인 때 확인합니다)"
             className="w-full p-3 bg-transparent border-b-2 border-zinc-700 focus:border-violet-500 outline-none text-white placeholder:text-zinc-600 transition-colors text-sm"
           />
+        </div>
+
+        {/* 종사원증 — 번호는 적고, 사진은 올리면 승인이 빨라진다. 둘 다 선택으로 둔다.
+            필수로 막으면 폰으로 들어온 분이 여기서 그냥 나간다. */}
+        <div className="rounded-2xl border border-zinc-700 bg-zinc-800/60 p-4 space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <label className="text-xs text-zinc-300 font-bold">자동차매매업 종사원증</label>
+            <span className="text-[10px] text-zinc-500 font-bold shrink-0">승인 심사용</span>
+          </div>
+
+          <input
+            name="licenseNo" value={form.licenseNo} onChange={change}
+            placeholder="종사원증 번호 (선택)"
+            className="w-full p-3 bg-transparent border-b-2 border-zinc-700 focus:border-violet-500 outline-none text-white placeholder:text-zinc-600 transition-colors text-sm"
+          />
+
+          <input
+            ref={licenseRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={e => {
+              const f = e.target.files?.[0];
+              if (f) void uploadLicense(f);
+              e.target.value = '';
+            }}
+          />
+
+          {licenseUrl ? (
+            <div className="flex items-center gap-3 rounded-xl bg-zinc-900 border border-violet-600/40 px-3.5 py-3">
+              <span className="w-7 h-7 rounded-full bg-violet-600 text-white text-xs font-black grid place-items-center shrink-0">✓</span>
+              <span className="min-w-0 flex-1 text-[13px] text-zinc-300 font-bold truncate">{licenseName}</span>
+              <button
+                type="button"
+                onClick={() => { setLicenseUrl(''); setLicenseName(''); }}
+                className="text-[11px] font-black text-zinc-500 hover:text-zinc-300 shrink-0"
+              >
+                지우기
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={licenseBusy}
+              onClick={() => licenseRef.current?.click()}
+              className="w-full rounded-xl border-2 border-dashed border-zinc-700 hover:border-violet-600 px-3.5 py-4 text-[13px] font-bold text-zinc-400 hover:text-violet-400 transition disabled:opacity-50"
+            >
+              {licenseBusy ? '올리는 중...' : '＋ 종사원증 사진 올리기'}
+            </button>
+          )}
+
+          <p className="text-[11px] text-zinc-500 leading-relaxed">
+            승인 확인에만 씁니다. 올려 주시면 통화 없이 승인되는 경우가 많습니다.
+          </p>
         </div>
 
         <div>

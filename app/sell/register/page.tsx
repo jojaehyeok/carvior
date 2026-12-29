@@ -225,17 +225,20 @@ function ShotSlot({
 function Field({ label, required, children, hint }: { label: string; required?: boolean; children: React.ReactNode; hint?: string }) {
   return (
     <div>
-      <div className="flex items-center gap-1 mb-1.5">
-        <label className="text-xs font-bold text-zinc-500">{label}</label>
-        {required && <span className="text-red-400 text-xs">*</span>}
+      <div className="flex items-center gap-1 mb-2.5">
+        <label className="text-sm font-black text-zinc-700">{label}</label>
+        {required && <span className="text-red-400 text-sm">*</span>}
       </div>
       {children}
-      {hint && <p className="text-[11px] text-zinc-400 mt-1">{hint}</p>}
+      {hint && <p className="text-xs text-zinc-400 mt-1.5">{hint}</p>}
     </div>
   );
 }
 
-const inp = 'w-full border border-zinc-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-violet-400 transition-colors bg-white';
+const inp = 'w-full border border-zinc-200 rounded-2xl px-5 py-4 text-base font-bold text-zinc-800 focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 transition bg-white placeholder:font-medium placeholder:text-zinc-300';
+
+// 금액처럼 "크게 보여야 손이 가는" 칸에만 쓴다.
+const inpXl = 'w-full border border-zinc-200 rounded-2xl px-5 py-5 text-2xl font-black text-zinc-900 focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 transition bg-white placeholder:text-lg placeholder:font-bold placeholder:text-zinc-300';
 
 // ── 사진 업로드 카드 (드래그앤드롭 + 순서 변경) ──────────
 function PhotoCard({
@@ -463,6 +466,11 @@ function SelfRegisterForm() {
   const [priceKRW, setPriceKRW] = useState('');
   // 개인 직거래(정찰제)가 기본 — 중개는 무료고, 딜러 경매는 선택이다
   const [listingType, setListingType] = useState<'personal' | 'auction'>('personal');
+  // "더 올리기"는 기본으로 접어 둔다(2026-12-29 유저 지시).
+  // 펼쳐 두면 여섯 컷이 아래 카드에도 똑같이 또 보여서 "왜 두 번 올라갔지"가 된다.
+  // 고른 갈래만 연다 — 옵션 고르듯이.
+  const [openCats, setOpenCats] = useState<CatKey[]>([]);
+
   // 옵션 — 저장은 이름 문자열 배열이라 lib/carOptions의 표기를 그대로 쓴다
   const [options, setOptions] = useState<string[]>([]);
   const [region, setRegion] = useState('서울');
@@ -1036,8 +1044,8 @@ function SelfRegisterForm() {
         <div className="px-4 md:px-8 py-5 md:py-8 space-y-4 w-full">
           <div className="flex items-end justify-between">
             <div>
-              <h2 className="text-lg font-black text-zinc-900">차량 사진등록</h2>
-              <p className="text-xs text-zinc-400 mt-1">
+              <h2 className="text-lg md:text-xl font-black text-zinc-900">차량 사진등록</h2>
+              <p className="text-[13px] text-zinc-400 mt-1">
                 아래 여섯 컷만 채워도 충분합니다. 많을수록 문의가 빨리 붙습니다.
               </p>
             </div>
@@ -1070,14 +1078,50 @@ function SelfRegisterForm() {
             다만 <strong>얼굴·주소·서류가 찍힌 사진은 올리기 전에 빼 주세요.</strong>
           </div>
 
-          <div className="pt-2 border-t border-zinc-100">
-            <p className="text-sm font-black text-zinc-700 mb-1">더 올리기</p>
-            <p className="text-xs text-zinc-400 mb-3">
-              휠·타이어·엔진룸·옵션·흠집 등 보여 주고 싶은 곳을 자유롭게 추가하세요.
+          <div className="pt-4 border-t border-zinc-100">
+            <h3 className="text-lg font-black text-zinc-900 mb-1">더 올리기</h3>
+            <p className="text-[13px] text-zinc-400 mb-4">
+              휠·타이어·엔진룸·옵션·흠집 등 보여 주고 싶은 곳만 골라서 추가하세요.
             </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {PHOTO_CATS.map(cat => {
+                const on = openCats.includes(cat.key);
+                const count = photos[cat.key].filter(Boolean).length;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() =>
+                      setOpenCats(prev => (on ? prev.filter(k => k !== cat.key) : [...prev, cat.key]))
+                    }
+                    className={`flex items-center gap-3 text-left px-4 py-4 rounded-2xl border-2 transition ${
+                      on ? 'border-violet-500 bg-violet-50' : 'border-zinc-200 bg-white hover:border-zinc-300'
+                    }`}
+                  >
+                    <span className="text-2xl leading-none shrink-0">{cat.emoji}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-sm font-black ${on ? 'text-violet-700' : 'text-zinc-700'}`}>
+                        {cat.label}
+                      </span>
+                      <span className="block text-[11px] text-zinc-400 mt-0.5">
+                        {count > 0 ? `${count}장 올림` : '눌러서 추가'}
+                      </span>
+                    </span>
+                    <span
+                      className={`shrink-0 text-lg font-black transition ${
+                        on ? 'text-violet-600 rotate-45' : 'text-zinc-300'
+                      }`}
+                    >
+                      +
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {PHOTO_CATS.map(cat => (
+          {PHOTO_CATS.filter(cat => openCats.includes(cat.key)).map(cat => (
             <PhotoCard
               key={cat.key}
               cat={cat}
@@ -1099,13 +1143,13 @@ function SelfRegisterForm() {
       {/* ══ STEP 2: 가격·설명 ════════════════════════ */}
       {step === 2 && (
         <div className="px-4 md:px-8 py-5 md:py-8 space-y-5 w-full">
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-zinc-100 space-y-4">
-            <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest">판매 정보</p>
+          <div className="bg-white rounded-3xl p-5 md:p-7 shadow-sm border border-zinc-100 space-y-6">
+            <h2 className="text-lg md:text-xl font-black text-zinc-900">판매 정보</h2>
 
             {/* 거래 방식 — 개인 직거래가 기본. 둘은 보는 사람이 다르다.
                 개인 직거래는 누구나 보는 /market에 올라가고, 딜러 경매는 승인된 딜러만 본다. */}
             <Field label="어떻게 파실래요?">
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {([
                   {
                     key: 'personal' as const,
@@ -1121,29 +1165,39 @@ function SelfRegisterForm() {
                   <button
                     key={opt.key}
                     onClick={() => setListingType(opt.key)}
-                    className={`text-left px-4 py-3 rounded-xl border transition-colors ${
+                    className={`relative text-left p-5 rounded-2xl border-2 transition ${
                       listingType === opt.key
-                        ? 'bg-violet-50 border-violet-500'
+                        ? 'bg-violet-50 border-violet-500 shadow-sm'
                         : 'bg-white border-zinc-200 hover:border-zinc-300'
                     }`}
                   >
-                    <p className={`text-sm font-black ${listingType === opt.key ? 'text-violet-700' : 'text-zinc-700'}`}>
+                    {/* 고른 칸은 한눈에 — 테두리만으로는 둘 다 비슷해 보인다 */}
+                    <span
+                      className={`absolute top-4 right-4 w-6 h-6 rounded-full grid place-items-center text-white text-xs font-black transition ${
+                        listingType === opt.key ? 'bg-violet-600' : 'bg-zinc-200'
+                      }`}
+                    >
+                      ✓
+                    </span>
+                    <p className={`text-base font-black pr-8 ${listingType === opt.key ? 'text-violet-700' : 'text-zinc-800'}`}>
                       {opt.title}
                     </p>
-                    <p className="text-[11px] text-zinc-500 mt-0.5">{opt.desc}</p>
+                    <p className="text-[13px] text-zinc-500 mt-1.5 leading-relaxed">{opt.desc}</p>
                   </button>
                 ))}
               </div>
             </Field>
 
             <Field label="판매 구분">
-              <div className="flex gap-2">
+              <div className="grid grid-cols-3 gap-2.5">
                 {SELL_TYPES.map(t => (
                   <button
                     key={t}
                     onClick={() => setSellType(t)}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold border transition-colors ${
-                      sellType === t ? 'bg-violet-600 border-violet-600 text-white' : 'border-zinc-200 text-zinc-500 bg-white'
+                    className={`flex-1 py-4 rounded-2xl text-sm font-black border-2 transition ${
+                      sellType === t
+                        ? 'bg-violet-600 border-violet-600 text-white shadow-sm'
+                        : 'border-zinc-200 text-zinc-500 bg-white hover:border-zinc-300'
                     }`}
                   >
                     {t}
@@ -1160,12 +1214,12 @@ function SelfRegisterForm() {
                   onChange={e => setPriceKRW(e.target.value)}
                   placeholder="예: 2500"
                   inputMode="numeric"
-                  className={`${inp} pr-16`}
+                  className={`${inpXl} pr-20`}
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm font-bold pointer-events-none">만원</span>
+                <span className="absolute right-5 top-1/2 -translate-y-1/2 text-zinc-400 text-base font-black pointer-events-none">만원</span>
               </div>
               {Number(priceKRW) > 0 && (
-                <p className="text-xs text-violet-600 font-bold mt-1.5">
+                <p className="text-sm text-violet-600 font-black mt-2">
                   = {Number(priceKRW).toLocaleString()}만원 ({(Number(priceKRW) * 10000).toLocaleString()}원)
                 </p>
               )}
@@ -1179,39 +1233,68 @@ function SelfRegisterForm() {
           </div>
 
           {/* 옵션 — 사는 쪽이 제일 많이 묻는 항목이라 안 적으면 문의가 그만큼 늘어난다 */}
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-zinc-100 space-y-4">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest">옵션</p>
-              <span className="text-xs font-bold text-violet-600">{options.length}개 선택</span>
-            </div>
-            <p className="text-xs text-zinc-400 -mt-2">해당하는 것만 눌러주세요. 안 고르셔도 등록됩니다.</p>
-
-            {CAR_OPTION_GROUPS.map(g => (
-              <div key={g.key}>
-                <p className="text-xs font-bold text-zinc-600 mb-2">{g.label}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {g.options.map(o => {
-                    const on = options.includes(o);
-                    return (
-                      <button
-                        key={o}
-                        type="button"
-                        onClick={() =>
-                          setOptions(prev => (on ? prev.filter(v => v !== o) : [...prev, o]))
-                        }
-                        className={`text-xs font-bold px-3 py-2 rounded-lg border transition-colors ${
-                          on
-                            ? 'border-violet-500 bg-violet-50 text-violet-700'
-                            : 'border-zinc-200 text-zinc-500 hover:border-zinc-300'
-                        }`}
-                      >
-                        {o}
-                      </button>
-                    );
-                  })}
-                </div>
+          <div className="bg-white rounded-3xl p-5 md:p-7 shadow-sm border border-zinc-100 space-y-7">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-lg md:text-xl font-black text-zinc-900">옵션</h2>
+                <p className="text-[13px] text-zinc-400 mt-1">해당하는 것만 눌러주세요. 안 고르셔도 등록됩니다.</p>
               </div>
-            ))}
+              <span
+                className={`shrink-0 text-sm font-black px-3.5 py-2 rounded-full ${
+                  options.length > 0 ? 'bg-violet-600 text-white' : 'bg-zinc-100 text-zinc-400'
+                }`}
+              >
+                {options.length}개 선택
+              </span>
+            </div>
+
+            {/* 칩을 빽빽하게 늘어놓으면 글자가 작아져서 손가락으로 못 누른다.
+                한 칸을 크게 잡고 체크를 붙였다 — 고른 게 눈에 바로 들어온다. */}
+            {CAR_OPTION_GROUPS.map(g => {
+              const picked = g.options.filter(o => options.includes(o)).length;
+              return (
+                <div key={g.key}>
+                  <div className="flex items-center gap-2 mb-3">
+                    <p className="text-base font-black text-zinc-800">{g.label}</p>
+                    {picked > 0 && (
+                      <span className="text-xs font-black text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full">
+                        {picked}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {g.options.map(o => {
+                      const on = options.includes(o);
+                      return (
+                        <button
+                          key={o}
+                          type="button"
+                          onClick={() =>
+                            setOptions(prev => (on ? prev.filter(v => v !== o) : [...prev, o]))
+                          }
+                          className={`flex items-center gap-2.5 text-left px-3.5 py-3.5 rounded-2xl border-2 transition ${
+                            on
+                              ? 'border-violet-500 bg-violet-50'
+                              : 'border-zinc-200 bg-white hover:border-zinc-300'
+                          }`}
+                        >
+                          <span
+                            className={`shrink-0 w-5 h-5 rounded-md grid place-items-center text-[11px] font-black transition ${
+                              on ? 'bg-violet-600 text-white' : 'bg-zinc-100 text-transparent'
+                            }`}
+                          >
+                            ✓
+                          </span>
+                          <span className={`text-[13px] font-bold leading-snug ${on ? 'text-violet-700' : 'text-zinc-600'}`}>
+                            {o}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-zinc-100 space-y-4">
