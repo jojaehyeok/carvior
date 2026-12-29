@@ -60,10 +60,19 @@ export default function StoryRow({ title, body, media, flip = false, bg = false,
   );
 }
 
-/** 사진 한 장. 비율을 고정해서 줄마다 높이가 들쭉날쭉하지 않게 한다. */
-export function StoryPhoto({ src, alt }: { src: string; alt: string }) {
+/**
+ * 사진 한 장. 비율을 고정해서 줄마다 높이가 들쭉날쭉하지 않게 한다.
+ *
+ * ratio 는 원본 비율이 3:2 인 브랜드 사진(public/webp)을 위해 뒀다. 4:3 틀에 넣으면
+ * 좌우가 잘리는데, 하필 잘리는 쪽에 사람이 서 있는 장이 있다.
+ */
+export function StoryPhoto({ src, alt, ratio = '4/3' }: { src: string; alt: string; ratio?: '4/3' | '3/2' }) {
   return (
-    <div className="relative rounded-3xl overflow-hidden bg-zinc-100 aspect-[4/3] shadow-xl shadow-zinc-900/5">
+    <div
+      className={`relative rounded-3xl overflow-hidden bg-zinc-100 shadow-xl shadow-zinc-900/5 ${
+        ratio === '3/2' ? 'aspect-[3/2]' : 'aspect-[4/3]'
+      }`}
+    >
       {/* 사진마다 밝기가 달라서 글과 붙었을 때 튄다. 아래쪽만 살짝 눌러 둔다. */}
       <img src={src} alt={alt} className="w-full h-full object-cover" loading="lazy" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent pointer-events-none" />

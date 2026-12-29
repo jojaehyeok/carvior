@@ -69,7 +69,7 @@ export default function SellPage() {
       <StoryRow
         kicker="MY CAR"
         title={'소중한 내 차,\n최고가로 보내기'}
-        media={<StoryPhoto src="/images/inspection-hero.jpg" alt="카비어 평가사가 현장에서 차량을 직접 확인하는 모습" />}
+        media={<StoryPhoto src="/webp/01-owner.webp" alt="해질 무렵 강변에서 차주가 자신의 차를 바라보고 있는 모습" ratio="3/2" />}
         body={
           <>
             <p className="mb-3">
@@ -89,7 +89,7 @@ export default function SellPage() {
         bg
         kicker="30 SECONDS"
         title={'차번호 한 칸이면\n내 차가 나옵니다'}
-        media={<PlateMock />}
+        media={<StoryPhoto src="/webp/02-lookup.webp" alt="카비어 앱에서 차량번호를 넣어 차명과 연식을 조회한 화면" ratio="3/2" />}
         body={
           <>
             <p className="mb-3">
@@ -108,7 +108,7 @@ export default function SellPage() {
       <StoryStack
         kicker="NO SURPRISE"
         title={'현장에서\n깎이지 않습니다'}
-        media={<StoryPhoto src="/images/diagnostic-3.jpg" alt="차량 하부를 직접 확인한 진단 사진" />}
+        media={<StoryPhoto src="/webp/03-underbody.webp" alt="리프트에 올린 차량의 하부를 평가사가 손전등으로 비춰 확인하는 모습" ratio="3/2" />}
         body={
           <>
             <p className="mb-3">
@@ -154,7 +154,7 @@ export default function SellPage() {
       <StoryRow
         kicker="CARVIOR"
         title={'중고차 거래를\n다시 쓰고 있습니다'}
-        media={<StoryPhoto src="/images/diagnostic-1.jpg" alt="진단기로 차량 전자 시스템을 점검한 결과 화면" />}
+        media={<StoryPhoto src="/webp/04-scanner.webp" alt="진단기로 차량 전자 시스템을 점검해 ABS·ECM·TCM·SRS 결과를 확인하는 화면" ratio="3/2" />}
         body={
           <>
             <p className="mb-3">
@@ -201,42 +201,6 @@ export default function SellPage() {
 
       </>)}
 
-    </div>
-  );
-}
-
-/**
- * 번호판 한 칸이 결과로 바뀌는 그림.
- *
- * 사진을 쓸 수도 있지만, 여기서 말하는 건 "이 화면이 이렇게 움직인다" 라서
- * 화면 자체를 그려 두는 편이 정확하다. 위에 있는 실제 입력 칸과 같은 모양이다.
- */
-function PlateMock() {
-  return (
-    <div className="rounded-3xl bg-gradient-to-br from-zinc-900 to-zinc-800 p-7 md:p-9 shadow-xl shadow-zinc-900/20">
-      <div className="bg-white rounded-xl border-[3px] border-slate-900 px-5 py-4 flex items-center justify-center gap-2 mb-5">
-        <span className="w-1 h-1 rounded-full bg-slate-300" />
-        <span className="text-[26px] md:text-[30px] font-black tracking-[0.1em] text-slate-900 tabular-nums">
-          12가3456
-        </span>
-        <span className="w-1 h-1 rounded-full bg-slate-300" />
-      </div>
-
-      <div className="space-y-2">
-        {[
-          ['차명', '그랜저 IG'],
-          ['연식 · 연료', '2021 · 가솔린'],
-          ['검사 유효기간', '2025-03 ~ 2027-03'],
-          ['침수 이력', '없음'],
-        ].map(([k, v]) => (
-          <div key={k} className="flex items-center justify-between rounded-lg bg-white/5 px-3.5 py-2.5">
-            <span className="text-[12px] text-zinc-400">{k}</span>
-            <span className="text-[13px] font-bold text-white">{v}</span>
-          </div>
-        ))}
-      </div>
-
-      <p className="mt-4 text-center text-[11px] text-zinc-500">실제 조회 화면입니다</p>
     </div>
   );
 }
